@@ -3,162 +3,196 @@ import KeyboardShortcuts
 import ServiceManagement
 import SwiftUI
 
+/// PasteBack's Settings window: one tab per topic.
 struct SettingsView: View {
     let history: HistoryStore
 
-    @AppStorage(Appearance.storageKey) private var appearance = Appearance.default
+    var body: some View {
+        TabView {
+            GeneralTab(history: history)
+                .tabItem { Label("General", systemImage: "gearshape") }
+            AppearanceTab()
+                .tabItem { Label("Appearance", systemImage: "paintpalette") }
+            ShortcutsTab()
+                .tabItem { Label("Shortcuts", systemImage: "keyboard") }
+            PrivacyTab(history: history)
+                .tabItem { Label("Privacy", systemImage: "hand.raised") }
+            AboutTab()
+                .tabItem { Label("About", systemImage: "info.circle") }
+        }
+        .frame(width: 540)
+    }
+}
+
+// MARK: - General
+
+private struct GeneralTab: View {
+    let history: HistoryStore
+
     @AppStorage(Preference.pasteDirectly) private var pasteDirectly = true
     @AppStorage(HistoryStore.limitKey) private var limit = HistoryStore.defaultLimit
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
-    @State private var canPaste = AXIsProcessTrusted()
-    @State private var confirmClear = false
 
     var body: some View {
         Form {
-            general
-            appearanceSection
-            shortcut
-            privacy
-            about
+            Section {
+                Toggle(isOn: $launchAtLogin) {
+                    SettingLabel("Open at login", detail: "Start PasteBack when you log in, so your history is always recording.", symbol: "power", color: .gray)
+                }
+                .onChange(of: launchAtLogin) { _, enabled in setLaunchAtLogin(enabled) }
+
+                Toggle(isOn: $pasteDirectly) {
+                    SettingLabel(
+                        "Paste directly",
+                        detail: "Choosing an item pastes it into the app you're using. When off, it's only copied.",
+                        symbol: "arrow.down.doc", color: .blue
+                    )
+                }
+            }
+
+            Section {
+                VStack(alignment: .leading, spacing: 10) {
+                    SettingLabel("Keep in history", detail: "Older items are removed. Pinned items are always kept.", symbol: "clock.arrow.circlepath", color: .purple)
+                    Picker("Keep in history", selection: $limit) {
+                        ForEach(HistoryStore.limitOptions, id: \.self) { Text("\($0)").tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .padding(.leading, 32)
+                }
+                .onChange(of: limit) { _, newValue in history.limit = newValue }
+            }
         }
         .formStyle(.grouped)
-        .frame(width: 500)
         .fixedSize(horizontal: false, vertical: true)
-        .onAppear { canPaste = AXIsProcessTrusted() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            canPaste = AXIsProcessTrusted()
-            launchAtLogin = SMAppService.mainApp.status == .enabled
-        }
     }
-
-    // MARK: Sections
-
-    private var general: some View {
-        Section("General") {
-            Toggle(isOn: $launchAtLogin) {
-                SettingLabel("Open at login", symbol: "power", color: .gray)
-            }
-            .onChange(of: launchAtLogin) { _, enabled in setLaunchAtLogin(enabled) }
-
-            Toggle(isOn: $pasteDirectly) {
-                SettingLabel(
-                    "Paste directly",
-                    detail: "Choosing an item pastes it into the app you're using. When off, it's only copied.",
-                    symbol: "arrow.down.doc", color: .blue
-                )
-            }
-
-            Picker(selection: $limit) {
-                ForEach(HistoryStore.limitOptions, id: \.self) { Text("\($0) items").tag($0) }
-            } label: {
-                SettingLabel("Keep", detail: "Pinned items are always kept.", symbol: "clock.arrow.circlepath", color: .purple)
-            }
-            .onChange(of: limit) { _, newValue in history.limit = newValue }
-        }
-    }
-
-    private var appearanceSection: some View {
-        Section {
-            HStack(spacing: 14) {
-                ForEach(Appearance.allCases) { option in
-                    AppearanceTile(
-                        option: option,
-                        isSelected: appearance.effective() == option,
-                        isAvailable: option != .liquidGlass || Appearance.isGlassAvailable
-                    ) { appearance = option }
-                }
-            }
-            .padding(.vertical, 6)
-        } header: {
-            Text("Appearance")
-        } footer: {
-            if !Appearance.isGlassAvailable {
-                Text("Liquid Glass needs macOS 26 or later.").foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private var shortcut: some View {
-        Section {
-            LabeledContent {
-                HStack(spacing: 8) {
-                    KeyboardShortcuts.Recorder(for: .showHistory)
-                    if KeyboardShortcuts.getShortcut(for: .showHistory) != KeyboardShortcuts.Name.showHistory.defaultShortcut {
-                        Button {
-                            KeyboardShortcuts.reset(.showHistory)
-                        } label: {
-                            Image(systemName: "arrow.uturn.backward")
-                        }
-                        .buttonStyle(.borderless)
-                        .help("Restore ⌃⌘V")
-                    }
-                }
-            } label: {
-                SettingLabel("Open clipboard history", symbol: "keyboard", color: .indigo)
-            }
-        } header: {
-            Text("Shortcut")
-        } footer: {
-            Text("In the panel: ↩ pastes, ⇧↩ pastes as plain text, 1–9 paste instantly, P pins, ⌫ deletes. Cmd+Shift+V can be used too, but other apps then lose “Paste and Match Style”.")
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private var privacy: some View {
-        Section("Privacy") {
-            LabeledContent {
-                if canPaste {
-                    Label("Allowed", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                        .labelStyle(.titleAndIcon)
-                } else {
-                    Button("Allow…") { openAccessibilitySettings() }
-                }
-            } label: {
-                SettingLabel(
-                    "Paste permission",
-                    detail: "Accessibility access lets PasteBack press ⌘V for you.",
-                    symbol: "hand.raised", color: .orange
-                )
-            }
-
-            LabeledContent {
-                Button("Clear History…", role: .destructive) { confirmClear = true }
-                    .disabled(!history.items.contains { !$0.isPinned })
-            } label: {
-                SettingLabel(
-                    "History",
-                    detail: "Passwords from password managers are never saved. History stays on this Mac and is left out of backups.",
-                    symbol: "lock", color: .green
-                )
-            }
-            .confirmationDialog("Clear your clipboard history?", isPresented: $confirmClear) {
-                Button("Clear History", role: .destructive) { history.clear() }
-            } message: {
-                Text("Pinned items are kept. This can't be undone.")
-            }
-        }
-    }
-
-    private var about: some View {
-        Section {
-            HStack {
-                Text("PasteBack \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
-                Spacer()
-                Text("Free and open source · MIT License")
-            }
-            .font(.callout)
-            .foregroundStyle(.secondary)
-        }
-    }
-
-    // MARK: Actions
 
     private func setLaunchAtLogin(_ enabled: Bool) {
         do {
             if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
             launchAtLogin = SMAppService.mainApp.status == .enabled
+        }
+    }
+}
+
+// MARK: - Appearance
+
+private struct AppearanceTab: View {
+    @AppStorage(Appearance.storageKey) private var appearance = Appearance.default
+
+    var body: some View {
+        Form {
+            Section {
+                HStack(spacing: 16) {
+                    ForEach(Appearance.allCases) { option in
+                        AppearanceTile(
+                            option: option,
+                            isSelected: appearance.effective() == option,
+                            isAvailable: option != .liquidGlass || Appearance.isGlassAvailable
+                        ) { appearance = option }
+                    }
+                }
+                .padding(.vertical, 8)
+            } header: {
+                Text("Style of the clipboard panel and menu")
+            } footer: {
+                if !Appearance.isGlassAvailable {
+                    Text("Liquid Glass needs macOS 26 or later.").foregroundStyle(.secondary)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+// MARK: - Shortcuts
+
+private struct ShortcutsTab: View {
+    private let panelKeys: [(caps: [String], action: String)] = [
+        (["↩"], "Paste"),
+        (["⇧", "↩"], "Paste as plain text"),
+        (["1", "–", "9"], "Paste that item instantly"),
+        (["↑", "↓"], "Move the highlight"),
+        (["P"], "Pin or unpin"),
+        (["⌫"], "Delete the item"),
+        (["esc"], "Close"),
+    ]
+
+    var body: some View {
+        Form {
+            Section("Open clipboard history") {
+                ShortcutRecorder(name: .showHistory)
+                    .padding(.vertical, 4)
+            }
+
+            Section("In the clipboard panel") {
+                ForEach(panelKeys, id: \.action) { key in
+                    HStack {
+                        Text(key.action)
+                        Spacer()
+                        KeyCaps(caps: key.caps.filter { $0 != "–" }, size: 11)
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+// MARK: - Privacy
+
+private struct PrivacyTab: View {
+    let history: HistoryStore
+
+    @State private var canPaste = AXIsProcessTrusted()
+    @State private var confirmClear = false
+
+    var body: some View {
+        Form {
+            Section("Permissions") {
+                LabeledContent {
+                    if canPaste {
+                        Label("Allowed", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                    } else {
+                        Button("Allow…", action: openAccessibilitySettings)
+                    }
+                } label: {
+                    SettingLabel("Paste for you", detail: "Accessibility access lets PasteBack press ⌘V in the app you're using.", symbol: "hand.raised", color: .orange)
+                }
+            }
+
+            Section("What's kept") {
+                InfoRow(symbol: "key.fill", color: .yellow, title: "Passwords aren't saved",
+                        detail: "Copies that password managers mark as secret are always skipped.")
+                InfoRow(symbol: "pause.fill", color: .orange, title: "Pause anytime",
+                        detail: "Use the switch in the menu bar dropdown. Nothing copied while paused is saved.")
+                InfoRow(symbol: "internaldrive", color: .green, title: "Stays on this Mac",
+                        detail: "History is never sent anywhere and is left out of Time Machine and iCloud backups.")
+            }
+
+            Section {
+                LabeledContent {
+                    Button("Clear History…", role: .destructive) { confirmClear = true }
+                        .disabled(!history.items.contains { !$0.isPinned })
+                } label: {
+                    SettingLabel("Clear history", detail: "Erases everything except pinned items, including from disk.", symbol: "trash", color: .red)
+                }
+                .confirmationDialog("Clear your clipboard history?", isPresented: $confirmClear) {
+                    Button("Clear History", role: .destructive) { history.clear() }
+                } message: {
+                    Text("Pinned items are kept. This can't be undone.")
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .fixedSize(horizontal: false, vertical: true)
+        .onAppear { canPaste = AXIsProcessTrusted() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            canPaste = AXIsProcessTrusted()
         }
     }
 
@@ -169,6 +203,42 @@ struct SettingsView: View {
         }
     }
 }
+
+// MARK: - About
+
+private struct AboutTab: View {
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(LinearGradient(colors: [.accentColor.opacity(0.8), .accentColor], startPoint: .top, endPoint: .bottom))
+                .frame(width: 72, height: 72)
+                .overlay {
+                    Image(systemName: "list.clipboard.fill")
+                        .font(.system(size: 32, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+                .shadow(color: .accentColor.opacity(0.3), radius: 10, y: 4)
+
+            VStack(spacing: 4) {
+                Text("PasteBack").font(.system(size: 20, weight: .semibold))
+                Text("Version \(version)").foregroundStyle(.secondary)
+            }
+
+            Text("Your clipboard history, a shortcut away.\nFree and open source under the MIT License.")
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+                .font(.callout)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 32)
+    }
+}
+
+// MARK: - Shared pieces
 
 /// A System Settings–style label: colored icon tile, title, optional detail.
 private struct SettingLabel: View {
@@ -208,6 +278,17 @@ private struct SettingLabel: View {
     }
 }
 
+private struct InfoRow: View {
+    let symbol: String
+    let color: Color
+    let title: String
+    let detail: String
+
+    var body: some View {
+        SettingLabel(title, detail: detail, symbol: symbol, color: color)
+    }
+}
+
 /// A selectable preview of an appearance.
 private struct AppearanceTile: View {
     let option: Appearance
@@ -219,16 +300,16 @@ private struct AppearanceTile: View {
         Button(action: select) {
             VStack(spacing: 8) {
                 preview
-                    .frame(height: 96)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .frame(height: 110)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .strokeBorder(isSelected ? Color.accentColor : .primary.opacity(0.12), lineWidth: isSelected ? 2.5 : 0.5)
                     )
                 HStack(spacing: 5) {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(isSelected ? Color.accentColor : .secondary)
-                    Text(option.title).font(.system(size: 12, weight: .medium))
+                    Text(option.title).font(.system(size: 13, weight: .medium))
                 }
                 Text(option == .liquidGlass ? "Translucent, picks up the colors behind it" : "Frosted and calm, easier to read")
                     .font(.system(size: 11))
@@ -249,18 +330,18 @@ private struct AppearanceTile: View {
     private var preview: some View {
         ZStack {
             LinearGradient(colors: [.pink, .orange, .purple], startPoint: .topLeading, endPoint: .bottomTrailing)
-            Circle().fill(.blue.opacity(0.7)).frame(width: 60).offset(x: 40, y: 22)
+            Circle().fill(.blue.opacity(0.7)).frame(width: 64).offset(x: 46, y: 26)
 
             VStack(alignment: .leading, spacing: 5) {
                 ForEach(0..<3) { index in
                     RoundedRectangle(cornerRadius: 3, style: .continuous)
                         .fill(index == 0 ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.primary.opacity(0.12)))
-                        .frame(height: 11)
+                        .frame(height: 12)
                 }
             }
-            .padding(9)
-            .frame(width: 110)
-            .surface(option, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .padding(10)
+            .frame(width: 120)
+            .surface(option, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
     }
 }
