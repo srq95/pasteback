@@ -8,6 +8,12 @@ extension KeyboardShortcuts.Name {
     static let showHistory = Self("showHistory", default: .init(.v, modifiers: [.command, .control]))
 }
 
+/// Settings stored in UserDefaults.
+enum Preference {
+    /// When off, choosing an item only copies it; you press Cmd+V yourself.
+    static let pasteDirectly = "pasteDirectly"
+}
+
 /// Shows and hides the history panel, and handles its keys.
 @MainActor
 final class PanelController {
@@ -20,6 +26,7 @@ final class PanelController {
     init(history: HistoryStore, watcher: ClipboardWatcher) {
         self.history = history
         self.watcher = watcher
+        UserDefaults.standard.register(defaults: [Preference.pasteDirectly: true])
         _ = panel // build it now, so the first opening is as fast as the rest
         KeyboardShortcuts.onKeyDown(for: .showHistory) { [weak self] in
             self?.toggle()
@@ -50,13 +57,23 @@ final class PanelController {
         panel.orderOut(nil)
     }
 
-    private func choose(_ item: ClipItem) {
+    private func choose(_ item: ClipItem, plainText: Bool = false) {
         hide()
         guard let content = history.content(of: item) else { return }
-        watcher.write(content)
+        watcher.write(content, plainText: plainText)
+        guard UserDefaults.standard.bool(forKey: Preference.pasteDirectly) else { return }
         // Without Accessibility permission this asks for it instead; the item
         // is on the clipboard either way, so Cmd+V still works.
         paster.paste()
+    }
+
+    private func delete(_ item: ClipItem) {
+        history.delete(item)
+        model.keepInRange(count: history.items.count)
+    }
+
+    private var selectedItem: ClipItem? {
+        model.selection.flatMap { history.items.indices.contains($0) ? history.items[$0] : nil }
     }
 
     private func handle(_ key: HistoryPanel.Key) {
@@ -64,17 +81,25 @@ final class PanelController {
         case .up: model.move(by: -1, count: history.items.count)
         case .down: model.move(by: 1, count: history.items.count)
         case .dismiss: hide()
-        case .choose:
-            if let index = model.selection, history.items.indices.contains(index) {
-                choose(history.items[index])
-            }
+        case .choose: selectedItem.map { choose($0) }
+        case .choosePlain: selectedItem.map { choose($0, plainText: true) }
+        case .delete: selectedItem.map(delete)
+        case .togglePin: selectedItem.map(history.togglePin)
+        case .quick(let index):
+            if history.items.indices.contains(index) { choose(history.items[index]) }
         }
     }
 
     private func makePanel() -> HistoryPanel {
-        let view = HistoryPanelView(history: history, model: model) { [weak self] item in
-            self?.choose(item)
-        }
+        let view = HistoryPanelView(
+            history: history,
+            model: model,
+            actions: .init(
+                choose: { [weak self] in self?.choose($0) },
+                togglePin: { [weak self] in self?.history.togglePin($0) },
+                delete: { [weak self] in self?.delete($0) }
+            )
+        )
         let hosting = NSHostingView(rootView: view)
         hosting.frame.size = HistoryPanelView.size
         let panel = HistoryPanel(contentView: hosting)

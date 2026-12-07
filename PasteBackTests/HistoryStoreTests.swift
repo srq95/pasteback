@@ -56,6 +56,17 @@ struct HistoryStoreTests {
         let item = try #require(store.items.first)
         #expect(item.kind == .image)
         #expect(store.content(of: item) == .image(png: png))
+        #expect(item.imageWidth == 4 && item.imageHeight == 4)
+    }
+
+    /// The panel shows a small saved preview, so opening it never has to
+    /// decode a big screenshot.
+    @Test func savesASmallPreviewOfEachImage() throws {
+        store.add(.image(png: try ClipboardWatcherTests.samplePNG()))
+
+        let item = try #require(store.items.first)
+        let preview = try #require(store.thumbnailURL(of: item))
+        #expect(FileManager.default.fileExists(atPath: preview.path))
     }
 
     @Test func theSameImageTwiceIsNotDuplicated() throws {
@@ -90,10 +101,13 @@ struct HistoryStoreTests {
         let item = try #require(store.items.first)
         let file = try #require(store.imageURL(of: item))
 
+        let preview = try #require(store.thumbnailURL(of: item))
+
         store.delete(item)
 
         #expect(store.items.isEmpty)
         #expect(!FileManager.default.fileExists(atPath: file.path))
+        #expect(!FileManager.default.fileExists(atPath: preview.path))
     }
 
     // MARK: Pin and delete

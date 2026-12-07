@@ -11,33 +11,41 @@ enum ClipContent: Equatable {
 }
 
 extension ClipContent {
+    enum ReadResult: Equatable {
+        case content(ClipContent)
+        /// Readable, but bigger than PasteBack keeps.
+        case tooLarge
+        /// Nothing PasteBack understands, or the data isn't there yet.
+        case nothing
+    }
+
     /// Reads the most useful form from a pasteboard: files first (Finder also
-    /// adds their icons and names), then text, then images. Nil if there's
-    /// nothing PasteBack understands, or it's too large to keep.
-    init?(pasteboard: NSPasteboard, maxTextLength: Int, maxImageBytes: Int) {
+    /// adds their icons and names), then text, then images.
+    static func read(from pasteboard: NSPasteboard, maxTextLength: Int, maxImageBytes: Int) -> ReadResult {
         let types = Set(pasteboard.types ?? [])
 
         if types.contains(.fileURL),
            let urls = pasteboard.readObjects(
                forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]
            ) as? [URL], !urls.isEmpty {
-            self = .files(urls)
-        } else if let text = pasteboard.string(forType: .string) {
-            guard text.utf16.count <= maxTextLength else { return nil }
+            return .content(.files(urls))
+        }
+        if let text = pasteboard.string(forType: .string) {
+            guard text.utf16.count <= maxTextLength else { return .tooLarge }
             let rtf = pasteboard.data(forType: .rtf).flatMap { $0.count <= maxTextLength ? $0 : nil }
-            self = .text(text, rtf: rtf)
-        } else if let png = pasteboard.data(forType: .png) {
-            guard png.count <= maxImageBytes else { return nil }
-            self = .image(png: png)
-        } else if let tiff = pasteboard.data(forType: .tiff) {
+            return .content(.text(text, rtf: rtf))
+        }
+        if let png = pasteboard.data(forType: .png) {
+            return png.count <= maxImageBytes ? .content(.image(png: png)) : .tooLarge
+        }
+        if let tiff = pasteboard.data(forType: .tiff) {
             guard tiff.count <= maxImageBytes * 4,
                   let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]),
                   png.count <= maxImageBytes
-            else { return nil }
-            self = .image(png: png)
-        } else {
-            return nil
+            else { return .tooLarge }
+            return .content(.image(png: png))
         }
+        return .nothing
     }
 
     /// Puts this on a pasteboard. `plainText` leaves out formatting.

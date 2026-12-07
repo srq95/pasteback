@@ -9,7 +9,11 @@ struct PasteBackApp: App {
     private let panel: PanelController
 
     init() {
-        let history = HistoryStore(container: Self.makeContainer())
+        UserDefaults.standard.register(defaults: [HistoryStore.limitKey: HistoryStore.defaultLimit])
+        let history = HistoryStore(
+            container: Self.makeContainer(),
+            limit: UserDefaults.standard.integer(forKey: HistoryStore.limitKey)
+        )
         let watcher = ClipboardWatcher { history.add($0.content, sourceAppID: $0.sourceAppID) }
         watcher.start()
         _history = State(initialValue: history)
@@ -21,6 +25,7 @@ struct PasteBackApp: App {
         MenuBarExtra("PasteBack", systemImage: "list.clipboard") {
             MenuBarView(
                 history: history,
+                watcher: watcher,
                 onShowPanel: { panel.show() },
                 onCopy: { item in history.content(of: item).map { watcher.write($0) } }
             )
@@ -28,7 +33,7 @@ struct PasteBackApp: App {
         .menuBarExtraStyle(.window)
 
         Settings {
-            SettingsView()
+            SettingsView(history: history)
         }
     }
 

@@ -97,25 +97,27 @@ final class ClipboardWatcher {
         }
 
         let types = Set(pasteboard.types ?? [])
-        // Apps clear the clipboard and then write to it. Writing doesn't change
-        // `changeCount`, so if we looked in between, look again next time.
         if changeCount != retryingChangeCount {
             retryingChangeCount = changeCount
             emptyRetries = 0
         }
-        if types.isEmpty, emptyRetries < Self.maxEmptyRetries {
+        guard types.isDisjoint(with: Self.ignoredTypes) else {
+            lastChangeCount = changeCount
+            logger.info("Skipped a copy marked as secret or temporary")
+            return
+        }
+        let result = ClipContent.read(
+            from: pasteboard, maxTextLength: Self.maxTextLength, maxImageBytes: Self.maxImageBytes
+        )
+        // Apps clear the clipboard, then write to it, and some announce types
+        // before the data is there. Writing doesn't change `changeCount`, so
+        // if we looked too early, look again next time.
+        if result == .nothing, emptyRetries < Self.maxEmptyRetries {
             emptyRetries += 1
             return
         }
         lastChangeCount = changeCount
-
-        guard types.isDisjoint(with: Self.ignoredTypes) else {
-            logger.info("Skipped a copy marked as secret or temporary")
-            return
-        }
-        guard let content = ClipContent(
-            pasteboard: pasteboard, maxTextLength: Self.maxTextLength, maxImageBytes: Self.maxImageBytes
-        ) else {
+        guard case .content(let content) = result else {
             logger.info("Skipped a copy that's empty, too large, or in a format PasteBack doesn't keep")
             return
         }

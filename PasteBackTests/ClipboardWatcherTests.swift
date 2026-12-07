@@ -115,6 +115,17 @@ final class ClipboardWatcherTests {
         #expect(captured == ["late"])
     }
 
+    /// Some apps announce what they'll put on the clipboard before the data
+    /// is actually there.
+    @Test func catchesACopyWhoseDataArrivedAfterItsType() {
+        pasteboard.declareTypes([.string], owner: nil)
+        watcher.poll()
+        pasteboard.setString("late", forType: .string)
+        watcher.poll()
+
+        #expect(captured == ["late"])
+    }
+
     @Test func givesUpOnAClipboardThatStaysEmpty() {
         pasteboard.clearContents()
         for _ in 0..<20 { watcher.poll() }
@@ -205,6 +216,18 @@ final class ClipboardWatcherTests {
         watcher.poll()
 
         #expect(captured.isEmpty)
+    }
+
+    /// A huge copy is skipped at once, not read again and again.
+    @Test func doesNotRetryHugeCopies() {
+        copy(String(repeating: "x", count: ClipboardWatcher.maxTextLength + 1))
+        watcher.poll()
+        copy("small")
+        pasteboard.clearContents()
+        pasteboard.setString("small", forType: .string)
+        watcher.poll()
+
+        #expect(captured == ["small"])
     }
 
     @Test func writesFormattedTextBack() throws {

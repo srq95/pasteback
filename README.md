@@ -4,15 +4,22 @@ A clipboard history for macOS that works like Windows' **Win+V**. Press
 **Ctrl+Cmd+V** to open a list of recent copies at the mouse cursor, then pick
 one to paste it into the app you're using.
 
-> **Status:** early development (step 4 of 6: pastes from the Ctrl+Cmd+V panel). See [docs/plan.md](docs/plan.md).
+> **Status:** working. Steps 1–5 of [the plan](docs/plan.md) are done.
 
-## Planned features
+## Features
 
-- Keeps the last 25 copies (configurable): text, images and files
-- Panel at the mouse cursor; arrow keys and Enter, or a click, to paste
-- Pin, delete, clear all; Shift+Enter pastes as plain text
-- Skips passwords that password managers mark as concealed
-- Lives in the menu bar, with no Dock icon
+- **Ctrl+Cmd+V** opens your recent copies at the mouse pointer: text (with
+  formatting), images and files from Finder
+- **↩** pastes into the app you're using, **⇧↩** pastes as plain text,
+  **1–9** paste instantly
+- **P** pins an item: pinned items stay at the top and survive Clear History
+- **⌫** deletes an item; deleted text is also erased from disk
+- Shows which app each copy came from
+- Liquid Glass look on macOS 26 and later, or a calmer Classic look
+- Pause recording from the menu bar, for example while handling passwords
+- Skips passwords that password managers mark as concealed; history stays
+  on your Mac and out of backups
+- Light: about 20–25 MB of memory and no CPU while idle
 
 ## Requirements
 

@@ -1,12 +1,18 @@
 import SwiftUI
 
 struct HistoryPanelView: View {
-    static let size = CGSize(width: 380, height: 480)
+    static let size = CGSize(width: 390, height: 500)
     private static let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+
+    struct Actions {
+        var choose: (ClipItem) -> Void
+        var togglePin: (ClipItem) -> Void
+        var delete: (ClipItem) -> Void
+    }
 
     let history: HistoryStore
     let model: PanelModel
-    let onChoose: (ClipItem) -> Void
+    let actions: Actions
 
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.default
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -62,7 +68,7 @@ struct HistoryPanelView: View {
                 .foregroundStyle(.tertiary)
             Text("Nothing copied yet")
                 .font(.system(size: 13, weight: .semibold))
-            Text("Copy text in any app and it shows up here.")
+            Text("Copy text, images or files in any app and they show up here.")
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -78,8 +84,11 @@ struct HistoryPanelView: View {
                     ForEach(Array(history.items.enumerated()), id: \.element.id) { index, item in
                         HistoryRow(
                             item: item,
+                            history: history,
                             age: Self.age(of: item, at: model.openedAt),
-                            isSelected: index == model.selection
+                            position: index,
+                            isSelected: index == model.selection,
+                            actions: actions
                         )
                         .padding(.vertical, 2) // the gap belongs to a row, so hover doesn't flicker
                         .contentShape(Rectangle())
@@ -90,7 +99,7 @@ struct HistoryPanelView: View {
                             case .ended: model.hoverEnded(index: index, mouse: NSEvent.mouseLocation)
                             }
                         }
-                        .onTapGesture { onChoose(item) }
+                        .onTapGesture { actions.choose(item) }
                     }
                 }
                 .padding(.horizontal, 10)
@@ -104,13 +113,15 @@ struct HistoryPanelView: View {
     }
 
     private var footer: some View {
-        HStack(spacing: 14) {
-            KeyHint(keys: "↑↓", label: "Select")
+        HStack(spacing: 12) {
             KeyHint(keys: "↩", label: "Paste")
-            Spacer()
-            KeyHint(keys: "esc", label: "Close")
+            KeyHint(keys: "⇧↩", label: "Plain text")
+            KeyHint(keys: "P", label: "Pin")
+            KeyHint(keys: "⌫", label: "Delete")
+            Spacer(minLength: 0)
+            KeyHint(keys: "esc", label: "")
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, 16)
         .padding(.vertical, 11)
         .overlay(alignment: .top) {
             Rectangle().fill(.separator.opacity(0.5)).frame(height: 0.5)
@@ -120,7 +131,7 @@ struct HistoryPanelView: View {
 
 // MARK: - Timestamps
 
-private extension HistoryPanelView {
+extension HistoryPanelView {
     static let ageFormatter: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .short
@@ -136,85 +147,187 @@ private extension HistoryPanelView {
 
 // MARK: - Row
 
-struct HistoryRow: View {
+private struct HistoryRow: View {
     let item: ClipItem
+    let history: HistoryStore
     let age: String
+    let position: Int
     let isSelected: Bool
-    var lineLimit = 2
+    let actions: HistoryPanelView.Actions
 
     var body: some View {
-        let kind = ClipKind(item.text)
         let source = SourceApps.info(for: item.sourceAppID)
 
         HStack(alignment: .top, spacing: 11) {
-            RowIcon(kind: kind, appIcon: source?.icon, isSelected: isSelected)
+            leadingIcon(appIcon: source?.icon)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.text.trimmingCharacters(in: .whitespacesAndNewlines))
-                    .font(.system(size: 13))
-                    .lineLimit(kind == .link ? 1 : lineLimit)
-                    .truncationMode(kind == .link ? .middle : .tail)
-                    .foregroundStyle(isSelected ? AnyShapeStyle(.white) : textStyle(kind))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                Text([source?.name, age].compactMap(\.self).joined(separator: " · "))
+            VStack(alignment: .leading, spacing: 4) {
+                content
+                Text(([detail] + [source?.name, age]).compactMap(\.self).joined(separator: " · "))
                     .font(.system(size: 11))
-                    .foregroundStyle(isSelected ? AnyShapeStyle(.white.opacity(0.75)) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(secondaryStyle)
                     .lineLimit(1)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            trailing
         }
-        .padding(.horizontal, 10)
+        .padding(.leading, 10)
+        .padding(.trailing, 8)
         .padding(.vertical, 9)
         .background {
             RoundedRectangle(cornerRadius: 13, style: .continuous)
                 .fill(isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.primary.opacity(0.045)))
         }
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
+        .accessibilityAction(named: item.isPinned ? "Unpin" : "Pin") { actions.togglePin(item) }
+        .accessibilityAction(named: "Delete") { actions.delete(item) }
     }
 
-    private func textStyle(_ kind: ClipKind) -> AnyShapeStyle {
-        kind == .link ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.primary)
-    }
-}
+    // MARK: Content by kind
 
-/// The app the copy came from, with a small badge for links; a symbol if the
-/// app isn't known.
-private struct RowIcon: View {
-    let kind: ClipKind
-    let appIcon: NSImage?
-    let isSelected: Bool
-
-    var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            if let appIcon {
-                Image(nsImage: appIcon)
+    @ViewBuilder
+    private var content: some View {
+        switch item.kind {
+        case .text:
+            let kind = ClipKind(item.text)
+            Text(item.text.trimmingCharacters(in: .whitespacesAndNewlines))
+                .font(.system(size: 13))
+                .lineLimit(kind == .link ? 1 : 2)
+                .truncationMode(kind == .link ? .middle : .tail)
+                .foregroundStyle(isSelected ? AnyShapeStyle(.white) : (kind == .link ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.primary)))
+        case .image:
+            if let url = history.thumbnailURL(of: item), let preview = Thumbnails.preview(at: url) {
+                Image(nsImage: preview)
                     .resizable()
                     .interpolation(.high)
-                    .frame(width: 28, height: 28)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(maxWidth: 220, maxHeight: 84, alignment: .leading)
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(.primary.opacity(0.12), lineWidth: 0.5))
+            } else {
+                Text("Image").font(.system(size: 13))
+            }
+        case .files:
+            let urls = item.fileURLs
+            Text(urls.count == 1 ? urls[0].lastPathComponent : "\(urls[0].lastPathComponent) and \(urls.count - 1) more")
+                .font(.system(size: 13, weight: .medium))
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+        }
+    }
+
+    /// The first part of the line under the content.
+    private var detail: String? {
+        switch item.kind {
+        case .text: nil
+        case .image: item.imageWidth > 0 ? "\(item.imageWidth) × \(item.imageHeight)" : "Image"
+        case .files:
+            (item.fileURLs.first?.deletingLastPathComponent().path as NSString?)?.abbreviatingWithTildeInPath
+        }
+    }
+
+    @ViewBuilder
+    private func leadingIcon(appIcon: NSImage?) -> some View {
+        Group {
+            if item.kind == .files, let first = item.fileURLs.first {
+                Image(nsImage: Thumbnails.icon(forFile: first)).resizable().interpolation(.high)
+            } else if let appIcon {
+                Image(nsImage: appIcon).resizable().interpolation(.high)
             } else {
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .fill(isSelected ? AnyShapeStyle(.white.opacity(0.2)) : AnyShapeStyle(.primary.opacity(0.07)))
-                    .frame(width: 28, height: 28)
                     .overlay {
-                        Image(systemName: kind.symbol)
+                        Image(systemName: symbol)
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
                     }
-            }
-            if appIcon != nil, kind == .link {
-                Image(systemName: "link")
-                    .font(.system(size: 7, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 13, height: 13)
-                    .background(Circle().fill(Color.accentColor))
-                    .overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 1))
-                    .offset(x: 3, y: 3)
             }
         }
         .frame(width: 28, height: 28)
         .padding(.top, 1)
         .accessibilityHidden(true)
+    }
+
+    private var symbol: String {
+        switch item.kind {
+        case .text: ClipKind(item.text).symbol
+        case .image: "photo"
+        case .files: "doc"
+        }
+    }
+
+    // MARK: Trailing: actions on the highlighted row, otherwise pin and number
+
+    @ViewBuilder
+    private var trailing: some View {
+        if isSelected {
+            HStack(spacing: 2) {
+                RowButton(
+                    symbol: item.isPinned ? "pin.slash.fill" : "pin.fill",
+                    help: item.isPinned ? "Unpin (P)" : "Pin (P)"
+                ) { actions.togglePin(item) }
+                RowButton(symbol: "trash", help: "Delete (⌫)") { actions.delete(item) }
+            }
+            .transition(.opacity)
+        } else {
+            VStack(alignment: .trailing, spacing: 6) {
+                if position < 9 {
+                    Text("\(position + 1)")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.tertiary)
+                        .frame(minWidth: 16, minHeight: 16)
+                        .background(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(.tertiary.opacity(0.6), lineWidth: 0.5))
+                        .help("Press \(position + 1) to paste")
+                }
+                if item.isPinned {
+                    Image(systemName: "pin.fill")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .rotationEffect(.degrees(40))
+                }
+            }
+            .padding(.top, 2)
+        }
+    }
+
+    private var secondaryStyle: AnyShapeStyle {
+        isSelected ? AnyShapeStyle(.white.opacity(0.78)) : AnyShapeStyle(.secondary)
+    }
+
+    private var accessibilityText: String {
+        let body: String = switch item.kind {
+        case .text: item.text
+        case .image: "Image"
+        case .files: item.fileURLs.map(\.lastPathComponent).joined(separator: ", ")
+        }
+        return (item.isPinned ? "Pinned. " : "") + body
+    }
+}
+
+/// A small icon button shown on the highlighted row.
+private struct RowButton: View {
+    let symbol: String
+    let help: String
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 26, height: 26)
+                .background(Circle().fill(.white.opacity(isHovered ? 0.28 : 0.14)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help(help)
+        .accessibilityLabel(help)
     }
 }
 
@@ -230,8 +343,10 @@ struct KeyHint: View {
                 .padding(.horizontal, 5)
                 .frame(minWidth: 18, minHeight: 17)
                 .background(RoundedRectangle(cornerRadius: 4.5, style: .continuous).fill(.primary.opacity(0.08)))
-            Text(label)
-                .font(.system(size: 11))
+            if !label.isEmpty {
+                Text(label)
+                    .font(.system(size: 11))
+            }
         }
         .foregroundStyle(.secondary)
         .accessibilityElement(children: .combine)

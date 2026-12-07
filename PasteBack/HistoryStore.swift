@@ -27,6 +27,8 @@ final class ClipItem {
     var rtf: Data?
     /// For images: the PNG's file name in the images folder (its SHA-256).
     var imageName: String?
+    var imageWidth: Int = 0
+    var imageHeight: Int = 0
 
     var kind: Kind { Kind(rawValue: kindRaw) ?? .text }
 
@@ -107,6 +109,11 @@ final class HistoryStore {
                 }
             }
             new = ClipItem(text: "", kind: .image, sourceAppID: sourceAppID, imageName: name)
+            let thumbnail = imagesFolder.appendingPathComponent(Self.thumbnailName(for: name))
+            if let size = Thumbnails.write(from: png, to: thumbnail) {
+                new.imageWidth = size.width
+                new.imageHeight = size.height
+            }
         }
 
         if let existing = items.first(where: { $0.isSameContent(as: new) }) {
@@ -133,6 +140,14 @@ final class HistoryStore {
 
     func imageURL(of item: ClipItem) -> URL? {
         item.imageName.map { imagesFolder.appendingPathComponent($0) }
+    }
+
+    func thumbnailURL(of item: ClipItem) -> URL? {
+        item.imageName.map { imagesFolder.appendingPathComponent(Self.thumbnailName(for: $0)) }
+    }
+
+    private static func thumbnailName(for imageName: String) -> String {
+        imageName.replacingOccurrences(of: ".png", with: "-preview.png")
     }
 
     func togglePin(_ item: ClipItem) {
@@ -215,7 +230,9 @@ final class HistoryStore {
     private func remove(_ doomed: [ClipItem]) {
         guard !doomed.isEmpty else { return }
         for item in doomed {
-            if let url = imageURL(of: item) { try? FileManager.default.removeItem(at: url) }
+            for url in [imageURL(of: item), thumbnailURL(of: item)].compactMap(\.self) {
+                try? FileManager.default.removeItem(at: url)
+            }
             context.delete(item)
         }
         save()

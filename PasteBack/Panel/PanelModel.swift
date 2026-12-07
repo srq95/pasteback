@@ -41,6 +41,12 @@ final class PanelModel {
         scrollTarget = index
     }
 
+    /// After a delete, keeps the highlight on an item that still exists.
+    func keepInRange(count: Int) {
+        guard let selection else { return }
+        setSelection(count == 0 ? nil : min(selection, count - 1))
+    }
+
     /// The mouse is over the item at `index`.
     func hover(index: Int, mouse: NSPoint) {
         guard mouseMoved(to: mouse) else { return }
