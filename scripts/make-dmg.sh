@@ -10,6 +10,15 @@ xcodebuild -project PasteBack.xcodeproj -scheme PasteBack -configuration Release
   -destination 'generic/platform=macOS' -derivedDataPath build.noindex build -quiet  # Apple Silicon and Intel
 
 APP=build.noindex/Build/Products/Release/PasteBack.app
+
+# Release builds are signed with a self-made "PasteBack Release" certificate
+# from the keychain, not a developer's personal one: it contains no email,
+# and the same certificate on every release keeps users' Accessibility
+# permission working across updates. Set SIGN_IDENTITY to use another.
+SIGN_IDENTITY=${SIGN_IDENTITY:-PasteBack Release}
+codesign --force --deep --options runtime --timestamp=none --sign "$SIGN_IDENTITY" "$APP"
+codesign --verify --strict "$APP"
+
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist")
 STAGING=$(mktemp -d)
 mkdir -p dist
@@ -19,5 +28,6 @@ ln -s /Applications "$STAGING/Applications"
 DMG="dist/PasteBack-$VERSION.dmg"
 rm -f "$DMG"
 hdiutil create -volname "PasteBack $VERSION" -srcfolder "$STAGING" -fs HFS+ -format UDZO -ov "$DMG" -quiet
+codesign --force --timestamp=none --sign "$SIGN_IDENTITY" "$DMG"
 rm -rf "$STAGING" "$APP"
 echo "Created $DMG ($(du -h "$DMG" | cut -f1))"
