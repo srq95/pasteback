@@ -151,12 +151,11 @@ struct HistoryPanelView: View {
 
     private var footer: some View {
         HStack(spacing: 12) {
+            // Just the essentials; the rest are in Settings > Shortcuts and in
+            // the tooltips of the row buttons.
             KeyHint(keys: "↩", label: "Paste")
-            KeyHint(keys: "⇧↩", label: "Plain")
-            KeyHint(keys: "⌘P", label: "Pin")
-            KeyHint(keys: "⌘⌫", label: "Delete")
+            KeyHint(keys: "⇧↩", label: "Paste as plain text")
             Spacer(minLength: 0)
-            KeyHint(keys: "⌘Y", label: "Preview")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 11)
