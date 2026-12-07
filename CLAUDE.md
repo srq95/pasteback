@@ -44,7 +44,8 @@ To try a change, build Release and install it to `/Applications/PasteBack.app`
    and `dist/appcast.xml`. Universal, every part signed with the self-made
    "PasteBack Release" certificate (no email in the signature; users keep
    their Accessibility permission across updates). Not notarized, so the app
-   carries `disable-library-validation`, or it couldn't load Sparkle. The
+   carries `disable-library-validation`, or it couldn't load Sparkle (a known
+   trade-off, see `docs/plan.md`; remove it once signed with a team ID). The
    update is signed with the Sparkle key in the login keychain (account
    "pasteback"); losing it means no more automatic updates for existing users.
 3. Merge the version bump through a PR, then
