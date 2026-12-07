@@ -30,4 +30,7 @@ rm -f "$DMG"
 hdiutil create -volname "PasteBack $VERSION" -srcfolder "$STAGING" -fs HFS+ -format UDZO -ov "$DMG" -quiet
 codesign --force --timestamp=none --sign "$SIGN_IDENTITY" "$DMG"
 rm -rf "$STAGING" "$APP"
-echo "Created $DMG ($(du -h "$DMG" | cut -f1))"
+# Same file under a fixed name, so this link always gets the newest release:
+# https://github.com/srq95/pasteback/releases/latest/download/PasteBack.dmg
+cp "$DMG" dist/PasteBack.dmg
+echo "Created $DMG and dist/PasteBack.dmg ($(du -h "$DMG" | cut -f1))"

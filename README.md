@@ -1,8 +1,15 @@
+<p align="center"><img src="docs/assets/icon.png" width="128" alt="PasteBack icon"></p>
+
 # PasteBack
 
 A clipboard history for macOS that works like Windows' **Win+V**. Press
 **Ctrl+Cmd+V** to open a list of recent copies at the mouse cursor, then pick
 one to paste it into the app you're using.
+
+**[Website](https://srq95.github.io/pasteback/)** ·
+**[Download](https://github.com/srq95/pasteback/releases/latest/download/PasteBack.dmg)**
+
+<p align="center"><img src="docs/screenshots/preview.jpg" alt="The PasteBack panel with a preview of a copied image beside it"></p>
 
 > **Status:** first release, v0.1.0. See [the plan](docs/plan.md) for what's next.
 
@@ -24,10 +31,22 @@ one to paste it into the app you're using.
   automatically on shutdown, on quit, or after a day, week or month
 - Light: under 30 MB of memory and no CPU while idle
 
+## Screenshots
+
+| Search | Menu bar | Light mode |
+|---|---|---|
+| ![Searching the clipboard](docs/screenshots/search.jpg) | ![The menu bar dropdown](docs/screenshots/menu.jpg) | ![The panel in light mode](docs/screenshots/panel-light.jpg) |
+
+| Privacy settings | Shortcut settings |
+|---|---|
+| ![Privacy settings](docs/screenshots/settings-privacy.jpg) | ![Shortcut settings](docs/screenshots/settings-shortcuts.jpg) |
+
+Screenshots are made with `scripts/screenshots.sh` using sample data.
+
 ## Install
 
-1. Download **PasteBack.dmg** from the
-   [latest release](https://github.com/srq95/pasteback/releases/latest).
+1. Download **[PasteBack.dmg](https://github.com/srq95/pasteback/releases/latest/download/PasteBack.dmg)**
+   (always the latest version).
 2. Open it and drag **PasteBack** into **Applications**.
 3. Open PasteBack. Because it's free and not notarized by Apple (that needs
    a paid developer account), macOS blocks it the first time:
