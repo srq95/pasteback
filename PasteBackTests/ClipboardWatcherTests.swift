@@ -261,6 +261,27 @@ final class ClipboardWatcherTests {
         #expect(captured.isEmpty)
     }
 
+    /// Images over the pixel limit are skipped before anything decodes them.
+    /// (The real limit is 100 megapixels; a 4 × 4 image stands in here.)
+    @Test(arguments: [NSPasteboard.PasteboardType.png, .tiff])
+    func skipsImagesWithTooManyPixels(type: NSPasteboard.PasteboardType) throws {
+        let watcher = ClipboardWatcher(pasteboard: pasteboard, maxImagePixels: 10) { self.captured.append($0.content.testDescription) }
+        let png = try Self.samplePNG()
+        let data = type == .png ? png : try #require(NSImage(data: png)?.tiffRepresentation)
+        pasteboard.clearContents()
+        pasteboard.setData(data, forType: type)
+        watcher.poll()
+
+        #expect(captured.isEmpty)
+    }
+
+    @Test func pixelLimitIsCheckedFromTheImageSize() throws {
+        let png = try Self.samplePNG() // 4 × 4 = 16 pixels
+        #expect(ClipContent.isReasonablySized(png, maxPixels: 16))
+        #expect(!ClipContent.isReasonablySized(png, maxPixels: 15))
+        #expect(!ClipContent.isReasonablySized(Data("not an image".utf8), maxPixels: 100))
+    }
+
     static func samplePNG() throws -> Data {
         let image = NSImage(size: NSSize(width: 4, height: 4), flipped: false) { rect in
             NSColor.systemPink.setFill()

@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 
 /// What a copy holds, in the forms PasteBack keeps and pastes back.
 enum ClipContent: Equatable {
@@ -21,7 +22,9 @@ extension ClipContent {
 
     /// Reads the most useful form from a pasteboard: files first (Finder also
     /// adds their icons and names), then text, then images.
-    static func read(from pasteboard: NSPasteboard, maxTextLength: Int, maxImageBytes: Int) -> ReadResult {
+    static func read(
+        from pasteboard: NSPasteboard, maxTextLength: Int, maxImageBytes: Int, maxImagePixels: Int = maxImagePixels
+    ) -> ReadResult {
         let types = Set(pasteboard.types ?? [])
 
         if types.contains(.fileURL),
@@ -36,16 +39,32 @@ extension ClipContent {
             return .content(.text(text, rtf: rtf))
         }
         if let png = pasteboard.data(forType: .png) {
-            return png.count <= maxImageBytes ? .content(.image(png: png)) : .tooLarge
+            guard png.count <= maxImageBytes, isReasonablySized(png, maxPixels: maxImagePixels) else { return .tooLarge }
+            return .content(.image(png: png))
         }
         if let tiff = pasteboard.data(forType: .tiff) {
-            guard tiff.count <= maxImageBytes * 4,
+            guard tiff.count <= maxImageBytes * 4, isReasonablySized(tiff, maxPixels: maxImagePixels),
                   let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]),
                   png.count <= maxImageBytes
             else { return .tooLarge }
             return .content(.image(png: png))
         }
         return .nothing
+    }
+
+    /// Images can't be over 100 megapixels (a 12,000 × 8,000 photo is 96).
+    /// A small file can claim enormous dimensions, and decoding it would use
+    /// gigabytes of memory, so the size is read from the header first.
+    static let maxImagePixels = 100_000_000
+
+    static func isReasonablySized(_ imageData: Data, maxPixels: Int = maxImagePixels) -> Bool {
+        guard let source = CGImageSourceCreateWithData(imageData as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int
+        else { return false }
+        let (pixels, overflow) = width.multipliedReportingOverflow(by: height)
+        return width > 0 && height > 0 && !overflow && pixels <= maxPixels
     }
 
     /// Puts this on a pasteboard. `plainText` leaves out formatting.

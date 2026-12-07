@@ -38,6 +38,7 @@ final class ClipboardWatcher {
     var isPaused = false
 
     @ObservationIgnored private let pasteboard: NSPasteboard
+    @ObservationIgnored private let maxImagePixels: Int
     @ObservationIgnored private let frontmostAppID: () -> String?
     @ObservationIgnored private let onCopy: (Copy) -> Void
     @ObservationIgnored private var lastChangeCount: Int
@@ -54,10 +55,12 @@ final class ClipboardWatcher {
     ///   - onCopy: Called on the main actor for each new copy.
     init(
         pasteboard: NSPasteboard = .general,
+        maxImagePixels: Int = ClipContent.maxImagePixels,
         frontmostAppID: @escaping () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier },
         onCopy: @escaping (Copy) -> Void
     ) {
         self.pasteboard = pasteboard
+        self.maxImagePixels = maxImagePixels
         self.frontmostAppID = frontmostAppID
         self.onCopy = onCopy
         // Whatever is on the clipboard at launch was copied before we started.
@@ -107,7 +110,8 @@ final class ClipboardWatcher {
             return
         }
         let result = ClipContent.read(
-            from: pasteboard, maxTextLength: Self.maxTextLength, maxImageBytes: Self.maxImageBytes
+            from: pasteboard, maxTextLength: Self.maxTextLength, maxImageBytes: Self.maxImageBytes,
+            maxImagePixels: maxImagePixels
         )
         // Apps clear the clipboard, then write to it, and some announce types
         // before the data is there. Writing doesn't change `changeCount`, so
