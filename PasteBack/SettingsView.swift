@@ -58,7 +58,7 @@ struct SettingsView: View {
             // Fit as soon as the window is known: the first measurement can
             // arrive before it, and the window would stay at its minimum.
             guard window !== found else { return }
-            window = found
+            windowRef.window = found
             fitWindow(animated: false)
         })
         // Fit once the new tab has been measured. (Fitting on the tab change
@@ -76,7 +76,8 @@ struct SettingsView: View {
 
     @State private var contentHeight: CGFloat = 0
     @State private var visibleHeight: CGFloat = 0
-    @State private var window: NSWindow?
+    @State private var windowRef = WeakWindow()
+    private var window: NSWindow? { windowRef.window }
 
     private var fittedHeight: CGFloat {
         min(max(contentHeight, Self.minContentHeight), Self.maxContentHeight)

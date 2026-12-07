@@ -14,6 +14,10 @@ struct PasteBackApp: App {
     private let settings: SettingsWindowController
 
     init() {
+        // A menu bar app has no windows most of the time, which makes macOS
+        // consider quitting it to save memory ("automatic termination").
+        // PasteBack must keep running to save your copies.
+        ProcessInfo.processInfo.disableAutomaticTermination("PasteBack watches the clipboard")
         Preference.registerDefaults()
         UserDefaults.standard.register(defaults: [
             HistoryStore.limitKey: HistoryStore.defaultLimit,

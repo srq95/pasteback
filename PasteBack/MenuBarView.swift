@@ -44,13 +44,14 @@ struct MenuBarView: View {
             fitWindow()
         }
         .background(WindowAccessor { found in
-            window = found
+            windowRef.window = found
             fitWindow()
         })
         .onAppear { openedAt = .now }
     }
 
-    @State private var window: NSWindow?
+    @State private var windowRef = WeakWindow()
+    private var window: NSWindow? { windowRef.window }
     @State private var contentHeight: CGFloat = 0
 
     private func fitWindow() {
