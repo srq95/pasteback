@@ -22,12 +22,14 @@ final class PanelController {
     private let paster = Paster()
     private let model = PanelModel()
     private lazy var panel = makePanel()
+    private lazy var previewPanel = makePreviewPanel()
 
     init(history: HistoryStore, watcher: ClipboardWatcher) {
         self.history = history
         self.watcher = watcher
         UserDefaults.standard.register(defaults: [Preference.pasteDirectly: true])
-        _ = panel // build it now, so the first opening is as fast as the rest
+        _ = panel // build them now, so the first opening is as fast as the rest
+        _ = previewPanel
         KeyboardShortcuts.onKeyDown(for: .showHistory) { [weak self] in
             self?.toggle()
         }
@@ -53,8 +55,24 @@ final class PanelController {
     }
 
     func hide() {
+        hidePreview()
         guard panel.isVisible else { return }
         panel.orderOut(nil)
+    }
+
+    private func togglePreview() {
+        if model.isPreviewing { hidePreview(); return }
+        guard let screen = panel.screen else { return }
+        model.isPreviewing = true
+        previewPanel.setFrame(PanelPlacement.previewFrame(
+            beside: panel.frame, size: PreviewView.size, visibleFrame: screen.visibleFrame
+        ), display: false)
+        previewPanel.orderFrontRegardless()
+    }
+
+    private func hidePreview() {
+        model.isPreviewing = false
+        previewPanel.orderOut(nil)
     }
 
     private func choose(_ item: ClipItem, plainText: Bool = false) {
@@ -92,7 +110,7 @@ final class PanelController {
         case .choosePlain: selectedItem.map { choose($0, plainText: true) }
         case .delete: selectedItem.map(delete)
         case .togglePin: selectedItem.map(history.togglePin)
-        case .preview: break
+        case .preview: togglePreview()
         case .quick(let index):
             let items = visibleItems
             if items.indices.contains(index) { choose(items[index]) }
@@ -106,7 +124,8 @@ final class PanelController {
             actions: .init(
                 choose: { [weak self] in self?.choose($0) },
                 togglePin: { [weak self] in self?.history.togglePin($0) },
-                delete: { [weak self] in self?.delete($0) }
+                delete: { [weak self] in self?.delete($0) },
+                preview: { [weak self] _ in self?.togglePreview() }
             )
         )
         let hosting = NSHostingView(rootView: view)
@@ -115,5 +134,11 @@ final class PanelController {
         panel.onKey = { [weak self] in self?.handle($0) }
         panel.onResignKey = { [weak self] in self?.hide() }
         return panel
+    }
+
+    private func makePreviewPanel() -> PreviewPanel {
+        let hosting = NSHostingView(rootView: PreviewView(history: history, model: model))
+        hosting.frame.size = PreviewView.size
+        return PreviewPanel(contentView: hosting)
     }
 }

@@ -8,6 +8,7 @@ struct HistoryPanelView: View {
         var choose: (ClipItem) -> Void
         var togglePin: (ClipItem) -> Void
         var delete: (ClipItem) -> Void
+        var preview: (ClipItem) -> Void
     }
 
     let history: HistoryStore
@@ -305,6 +306,7 @@ private struct HistoryRow: View {
                     symbol: item.isPinned ? "pin.slash.fill" : "pin.fill",
                     help: item.isPinned ? "Unpin (⌘P)" : "Pin (⌘P)"
                 ) { actions.togglePin(item) }
+                RowButton(symbol: "eye", help: "Preview (⌘Y)") { actions.preview(item) }
                 RowButton(symbol: "trash", help: "Delete (⌘⌫)") { actions.delete(item) }
             }
             .transition(.opacity)

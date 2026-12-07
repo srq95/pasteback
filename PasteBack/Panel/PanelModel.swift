@@ -24,6 +24,9 @@ final class PanelModel {
         return .clearedSearch
     }
 
+    /// Whether the larger preview beside the panel is showing.
+    var isPreviewing = false
+
     /// The highlighted item, or nil when the mouse is over empty space.
     private(set) var selection: Int? = 0
     /// Set only by the arrow keys: the list scrolls to keep this item visible.
@@ -42,6 +45,7 @@ final class PanelModel {
 
     func reset(now: Date = .now) {
         query = ""
+        isPreviewing = false
         setSelection(0)
         scrollTarget = nil
         anchor = 0
@@ -104,5 +108,16 @@ enum PanelPlacement {
         let x = min(max(mouse.x, visibleFrame.minX), visibleFrame.maxX - size.width)
         let top = min(max(mouse.y, visibleFrame.minY + size.height), visibleFrame.maxY)
         return NSPoint(x: x, y: top - size.height)
+    }
+
+    static let previewGap: CGFloat = 10
+
+    /// The preview sits beside the panel, tops aligned: on the right if it
+    /// fits, otherwise on the left; kept inside the screen.
+    static func previewFrame(beside panel: NSRect, size: NSSize, visibleFrame: NSRect) -> NSRect {
+        let rightX = panel.maxX + previewGap
+        let x = rightX + size.width <= visibleFrame.maxX ? rightX : panel.minX - previewGap - size.width
+        let top = min(max(panel.maxY, visibleFrame.minY + size.height), visibleFrame.maxY)
+        return NSRect(x: x, y: top - size.height, width: size.width, height: size.height)
     }
 }

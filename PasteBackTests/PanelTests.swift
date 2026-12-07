@@ -40,6 +40,33 @@ struct PanelPlacementTests {
     }
 }
 
+struct PreviewPlacementTests {
+    let screen = NSRect(x: 0, y: 0, width: 1440, height: 900)
+    let size = NSSize(width: 460, height: 460)
+
+    @Test func opensToTheRightOfThePanel() {
+        let panel = NSRect(x: 100, y: 300, width: 390, height: 500)
+        let frame = PanelPlacement.previewFrame(beside: panel, size: size, visibleFrame: screen)
+
+        #expect(frame.minX == panel.maxX + PanelPlacement.previewGap)
+        #expect(frame.maxY == panel.maxY) // tops line up
+    }
+
+    @Test func opensToTheLeftWhenThereIsNoRoomOnTheRight() {
+        let panel = NSRect(x: 1000, y: 300, width: 390, height: 500)
+        let frame = PanelPlacement.previewFrame(beside: panel, size: size, visibleFrame: screen)
+
+        #expect(frame.maxX == panel.minX - PanelPlacement.previewGap)
+    }
+
+    @Test func staysOnScreenVertically() {
+        let panel = NSRect(x: 100, y: 0, width: 390, height: 300)
+        let frame = PanelPlacement.previewFrame(beside: panel, size: size, visibleFrame: screen)
+
+        #expect(frame.minY >= screen.minY)
+    }
+}
+
 @MainActor
 struct PanelSelectionTests {
     @Test func startsAtTheNewestItem() {
