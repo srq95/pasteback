@@ -57,6 +57,37 @@ struct HistoryStoreTests {
         #expect(pasteboard.string(forType: .string) == "hello")
     }
 
+    @Test func clearLeavesNoTraceOfTheTextOnDisk() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PasteBackTests-\(UUID().uuidString)")
+            .appendingPathComponent("History.store")
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let store = HistoryStore(container: try HistoryStore.makeContainer(url: url))
+        let secret = "s3cr3t-token-\(UUID().uuidString)"
+
+        store.add(secret)
+        store.clear()
+
+        let folder = url.deletingLastPathComponent()
+        for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) {
+            let bytes = try Data(contentsOf: folder.appendingPathComponent(name))
+            #expect(bytes.range(of: Data(secret.utf8)) == nil, "secret still in \(name)")
+        }
+    }
+
+    @Test func savedHistoryIsExcludedFromBackups() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PasteBackTests-\(UUID().uuidString)")
+            .appendingPathComponent("History.store")
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+
+        _ = try HistoryStore.makeContainer(url: url)
+
+        let values = try url.deletingLastPathComponent()
+            .resourceValues(forKeys: [.isExcludedFromBackupKey])
+        #expect(values.isExcludedFromBackup == true)
+    }
+
     @Test func historySurvivesARestart() throws {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("PasteBackTests-\(UUID().uuidString)")

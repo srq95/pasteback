@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import Observation
 import OSLog
+import SQLite3
 import SwiftData
 
 /// One entry in the clipboard history.
@@ -27,6 +28,8 @@ final class HistoryStore {
     private(set) var items: [ClipItem] = []
 
     @ObservationIgnored private let context: ModelContext
+    /// The database file, or nil when the history is kept in memory only.
+    @ObservationIgnored private let storeURL: URL?
     @ObservationIgnored private let limit: Int
     @ObservationIgnored private let logger = Logger(
         subsystem: "io.github.srq95.pasteback", category: "history"
@@ -34,6 +37,8 @@ final class HistoryStore {
 
     init(container: ModelContainer, limit: Int = defaultLimit) {
         self.context = ModelContext(container)
+        let url = container.configurations.first?.url
+        self.storeURL = url.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
         self.limit = limit
         reload()
     }
@@ -51,9 +56,12 @@ final class HistoryStore {
         trimToLimit()
     }
 
+    /// Deletes everything, including the leftover copies of deleted text
+    /// that the database would otherwise keep in its unused space.
     func clear() {
         for item in items { context.delete(item) }
         save()
+        wipeDeletedData()
     }
 
     /// Puts an item back on the clipboard. The watcher then sees the change
@@ -75,9 +83,13 @@ final class HistoryStore {
             configuration = ModelConfiguration(isStoredInMemoryOnly: true)
         } else {
             let url = try url ?? defaultStoreURL()
-            try FileManager.default.createDirectory(
-                at: url.deletingLastPathComponent(), withIntermediateDirectories: true
-            )
+            var folder = url.deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            // Clipboard history can contain secrets: keep it out of Time Machine
+            // and iCloud backups.
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try folder.setResourceValues(values)
             configuration = ModelConfiguration(url: url)
         }
         return try ModelContainer(for: ClipItem.self, configurations: configuration)
@@ -92,10 +104,31 @@ final class HistoryStore {
         return appSupport.appendingPathComponent(folder).appendingPathComponent("History.store")
     }
 
+    /// SQLite doesn't erase deleted rows: their text stays in the file's free
+    /// space and in the write-ahead log until overwritten. VACUUM rebuilds the
+    /// file without it, and the TRUNCATE checkpoint empties the log.
+    private func wipeDeletedData() {
+        guard let storeURL else { return }
+        var db: OpaquePointer?
+        defer { sqlite3_close(db) }
+        guard sqlite3_open_v2(storeURL.path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else {
+            logger.error("Couldn't open history to wipe deleted data")
+            return
+        }
+        sqlite3_busy_timeout(db, 2_000)
+        for sql in ["PRAGMA wal_checkpoint(TRUNCATE)", "VACUUM", "PRAGMA wal_checkpoint(TRUNCATE)"] {
+            if sqlite3_exec(db, sql, nil, nil, nil) != SQLITE_OK {
+                logger.error("Wiping deleted data failed at \(sql): \(String(cString: sqlite3_errmsg(db)))")
+                return
+            }
+        }
+    }
+
     private func trimToLimit() {
         guard items.count > limit else { return }
         for item in items[limit...] { context.delete(item) }
         save()
+        wipeDeletedData()
     }
 
     private func save() {
