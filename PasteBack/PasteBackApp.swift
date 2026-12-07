@@ -10,7 +10,7 @@ struct PasteBackApp: App {
 
     init() {
         let history = HistoryStore(container: Self.makeContainer())
-        let watcher = ClipboardWatcher { history.add($0.text, sourceAppID: $0.sourceAppID) }
+        let watcher = ClipboardWatcher { history.add($0.content, sourceAppID: $0.sourceAppID) }
         watcher.start()
         _history = State(initialValue: history)
         self.watcher = watcher
@@ -22,7 +22,7 @@ struct PasteBackApp: App {
             MenuBarView(
                 history: history,
                 onShowPanel: { panel.show() },
-                onCopy: { watcher.write($0.text) }
+                onCopy: { item in history.content(of: item).map { watcher.write($0) } }
             )
         }
         .menuBarExtraStyle(.window)

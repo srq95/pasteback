@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import Foundation
 import Observation
 import OSLog
@@ -8,32 +9,62 @@ import SwiftData
 /// One entry in the clipboard history.
 @Model
 final class ClipItem {
+    enum Kind: String {
+        case text, image, files
+    }
+
+    /// The text; for files, their paths one per line; empty for images.
     var text: String
-    /// When this text was last copied. Copying it again moves it to the top.
+    /// When this was last copied. Copying it again moves it to the top.
     var copiedAt: Date
     /// Bundle ID of the app it was copied from, if known.
     var sourceAppID: String?
+    var kindRaw: String = Kind.text.rawValue
+    /// Pinned items stay at the top, don't count toward the limit, and
+    /// survive Clear History.
+    var isPinned: Bool = false
+    /// The text's formatting as RTF, when the app provided it.
+    var rtf: Data?
+    /// For images: the PNG's file name in the images folder (its SHA-256).
+    var imageName: String?
 
-    init(text: String, copiedAt: Date = .now, sourceAppID: String? = nil) {
+    var kind: Kind { Kind(rawValue: kindRaw) ?? .text }
+
+    var fileURLs: [URL] {
+        kind == .files ? text.split(separator: "\n").map { URL(fileURLWithPath: String($0)) } : []
+    }
+
+    init(text: String, kind: Kind = .text, sourceAppID: String? = nil, rtf: Data? = nil, imageName: String? = nil) {
         self.text = text
-        self.copiedAt = copiedAt
+        self.copiedAt = .now
         self.sourceAppID = sourceAppID
+        self.kindRaw = kind.rawValue
+        self.rtf = rtf
+        self.imageName = imageName
     }
 }
 
-/// The clipboard history: newest first, no duplicates, saved to disk.
+/// The clipboard history: pinned items first, then newest first, no
+/// duplicates, saved to disk. Images are kept as PNG files next to it.
 @MainActor
 @Observable
 final class HistoryStore {
     /// Windows keeps 25 items, so that's the default.
     static let defaultLimit = 25
+    static let limitOptions = [10, 25, 50, 100]
+    static let limitKey = "historyLimit"
+
+    /// How many unpinned items to keep. Lowering it drops the oldest right away.
+    var limit: Int {
+        didSet { trimToLimit() }
+    }
 
     private(set) var items: [ClipItem] = []
 
     @ObservationIgnored private let context: ModelContext
     /// The database file, or nil when the history is kept in memory only.
     @ObservationIgnored private let storeURL: URL?
-    @ObservationIgnored private let limit: Int
+    @ObservationIgnored let imagesFolder: URL
     @ObservationIgnored private let logger = Logger(
         subsystem: "io.github.srq95.pasteback", category: "history"
     )
@@ -42,32 +73,83 @@ final class HistoryStore {
         self.context = ModelContext(container)
         // An in-memory store reports /dev/null as its location.
         let configuration = container.configurations.first
-        self.storeURL = configuration?.isStoredInMemoryOnly == false ? configuration?.url : nil
+        let storeURL = configuration?.isStoredInMemoryOnly == false ? configuration?.url : nil
+        self.storeURL = storeURL
+        self.imagesFolder = storeURL?.deletingLastPathComponent().appendingPathComponent("Images")
+            ?? FileManager.default.temporaryDirectory.appendingPathComponent("PasteBack-\(UUID().uuidString)")
         self.limit = limit
+        try? FileManager.default.createDirectory(at: imagesFolder, withIntermediateDirectories: true)
         reload()
     }
 
-    /// Adds a copy, or moves it to the top if the same text is already there.
     func add(_ text: String, sourceAppID: String? = nil) {
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        add(.text(text), sourceAppID: sourceAppID)
+    }
 
-        if let existing = items.first(where: { $0.text == text }) {
+    /// Adds a copy, or moves it to the top if the same thing is already there.
+    func add(_ content: ClipContent, sourceAppID: String? = nil) {
+        let new: ClipItem
+        switch content {
+        case .text(let text, let rtf):
+            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            new = ClipItem(text: text, sourceAppID: sourceAppID, rtf: rtf)
+        case .files(let urls):
+            new = ClipItem(text: urls.map(\.path).joined(separator: "\n"), kind: .files, sourceAppID: sourceAppID)
+        case .image(let png):
+            let name = SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined() + ".png"
+            let url = imagesFolder.appendingPathComponent(name)
+            if !FileManager.default.fileExists(atPath: url.path) {
+                do {
+                    try png.write(to: url, options: .atomic)
+                } catch {
+                    logger.error("Couldn't save image: \(error.localizedDescription)")
+                    return
+                }
+            }
+            new = ClipItem(text: "", kind: .image, sourceAppID: sourceAppID, imageName: name)
+        }
+
+        if let existing = items.first(where: { $0.isSameContent(as: new) }) {
             existing.copiedAt = .now
             existing.sourceAppID = sourceAppID
+            if new.rtf != nil { existing.rtf = new.rtf }
         } else {
-            context.insert(ClipItem(text: text, sourceAppID: sourceAppID))
+            context.insert(new)
         }
         save()
         trimToLimit()
     }
 
-    /// Deletes everything, including the leftover copies of deleted text
-    /// that the database would otherwise keep in its unused space. Also
-    /// empties the clipboard, so the last copy can't still be pasted.
-    func clear(pasteboard: NSPasteboard = .general) {
-        for item in items { context.delete(item) }
+    /// What to put back on the clipboard for an item.
+    func content(of item: ClipItem) -> ClipContent? {
+        switch item.kind {
+        case .text: return .text(item.text, rtf: item.rtf)
+        case .files: return .files(item.fileURLs)
+        case .image:
+            guard let url = imageURL(of: item), let png = try? Data(contentsOf: url) else { return nil }
+            return .image(png: png)
+        }
+    }
+
+    func imageURL(of item: ClipItem) -> URL? {
+        item.imageName.map { imagesFolder.appendingPathComponent($0) }
+    }
+
+    func togglePin(_ item: ClipItem) {
+        item.isPinned.toggle()
         save()
-        wipeDeletedData()
+        trimToLimit()
+    }
+
+    func delete(_ item: ClipItem) {
+        remove([item])
+    }
+
+    /// Deletes everything except pinned items, including the leftover copies
+    /// of deleted text that the database would otherwise keep in its unused
+    /// space. Also empties the clipboard, so the last copy can't still be pasted.
+    func clear(pasteboard: NSPasteboard = .general) {
+        remove(items.filter { !$0.isPinned })
         pasteboard.clearContents()
     }
 
@@ -125,8 +207,17 @@ final class HistoryStore {
     }
 
     private func trimToLimit() {
-        guard items.count > limit else { return }
-        for item in items[limit...] { context.delete(item) }
+        let unpinned = items.filter { !$0.isPinned }
+        guard unpinned.count > limit else { return }
+        remove(Array(unpinned[limit...]))
+    }
+
+    private func remove(_ doomed: [ClipItem]) {
+        guard !doomed.isEmpty else { return }
+        for item in doomed {
+            if let url = imageURL(of: item) { try? FileManager.default.removeItem(at: url) }
+            context.delete(item)
+        }
         save()
         wipeDeletedData()
     }
@@ -143,9 +234,17 @@ final class HistoryStore {
     private func reload() {
         let newestFirst = FetchDescriptor<ClipItem>(sortBy: [SortDescriptor(\.copiedAt, order: .reverse)])
         do {
-            items = try context.fetch(newestFirst)
+            let fetched = try context.fetch(newestFirst)
+            items = fetched.filter(\.isPinned) + fetched.filter { !$0.isPinned }
         } catch {
             logger.error("Couldn't load history: \(error.localizedDescription)")
         }
+    }
+}
+
+private extension ClipItem {
+    func isSameContent(as other: ClipItem) -> Bool {
+        guard kind == other.kind else { return false }
+        return kind == .image ? imageName == other.imageName : text == other.text
     }
 }

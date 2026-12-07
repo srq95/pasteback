@@ -46,6 +46,119 @@ struct HistoryStoreTests {
         #expect(store.items.map(\.sourceAppID) == ["com.apple.Notes"])
     }
 
+    // MARK: Images and files
+
+    @Test func savesImagesAsFilesNextToTheHistory() throws {
+        let png = try ClipboardWatcherTests.samplePNG()
+
+        store.add(.image(png: png))
+
+        let item = try #require(store.items.first)
+        #expect(item.kind == .image)
+        #expect(store.content(of: item) == .image(png: png))
+    }
+
+    @Test func theSameImageTwiceIsNotDuplicated() throws {
+        let png = try ClipboardWatcherTests.samplePNG()
+        store.add(.image(png: png))
+        store.add("text")
+        store.add(.image(png: png))
+
+        #expect(store.items.map(\.kind) == [.image, .text])
+    }
+
+    @Test func remembersCopiedFiles() throws {
+        let files = [URL(fileURLWithPath: "/tmp/a.txt"), URL(fileURLWithPath: "/tmp/b.pdf")]
+
+        store.add(.files(files))
+
+        let item = try #require(store.items.first)
+        #expect(item.kind == .files)
+        #expect(item.fileURLs == files)
+        #expect(store.content(of: item) == .files(files))
+    }
+
+    @Test func keepsFormattingForPasting() throws {
+        let rtf = Data("{\\rtf1 bold}".utf8)
+        store.add(.text("bold", rtf: rtf))
+
+        #expect(store.content(of: try #require(store.items.first)) == .text("bold", rtf: rtf))
+    }
+
+    @Test func deletingAnImageAlsoDeletesItsFile() throws {
+        store.add(.image(png: try ClipboardWatcherTests.samplePNG()))
+        let item = try #require(store.items.first)
+        let file = try #require(store.imageURL(of: item))
+
+        store.delete(item)
+
+        #expect(store.items.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    // MARK: Pin and delete
+
+    @Test func pinnedItemsStayAtTheTop() throws {
+        store.add("old")
+        store.add("new")
+        store.togglePin(try #require(store.items.last))
+        store.add("newest")
+
+        #expect(store.items.map(\.text) == ["old", "newest", "new"])
+        #expect(store.items.first?.isPinned == true)
+    }
+
+    @Test func unpinning() throws {
+        store.add("one")
+        let item = try #require(store.items.first)
+        store.togglePin(item)
+        store.togglePin(item)
+
+        #expect(item.isPinned == false)
+    }
+
+    @Test func pinnedItemsDontCountTowardTheLimit() throws {
+        store.add("keep")
+        store.togglePin(try #require(store.items.first))
+        for text in ["a", "b", "c", "d"] { store.add(text) }
+
+        #expect(store.items.map(\.text) == ["keep", "d", "c", "b"])
+    }
+
+    @Test func clearKeepsPinnedItems() throws {
+        store.add("keep")
+        store.togglePin(try #require(store.items.first))
+        store.add("drop")
+
+        store.clear(pasteboard: NSPasteboard.withUniqueName())
+
+        #expect(store.items.map(\.text) == ["keep"])
+    }
+
+    @Test func deletingRemovesJustThatItem() throws {
+        store.add("one")
+        store.add("two")
+
+        store.delete(try #require(store.items.first))
+
+        #expect(store.items.map(\.text) == ["one"])
+    }
+
+    @Test func loweringTheLimitDropsTheOldestRightAway() {
+        for text in ["a", "b", "c"] { store.add(text) }
+
+        store.limit = 2
+
+        #expect(store.items.map(\.text) == ["c", "b"])
+    }
+
+    @Test func raisingTheLimitKeepsMoreFromThenOn() {
+        store.limit = 4
+        for text in ["a", "b", "c", "d", "e"] { store.add(text) }
+
+        #expect(store.items.count == 4)
+    }
+
     @Test(arguments: ["", "   ", "\n\t "])
     func ignoresBlankText(text: String) {
         store.add(text)
@@ -84,8 +197,10 @@ struct HistoryStoreTests {
         store.clear(pasteboard: NSPasteboard.withUniqueName())
 
         let folder = url.deletingLastPathComponent()
-        for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) {
-            let bytes = try Data(contentsOf: folder.appendingPathComponent(name))
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        for file in files where !file.hasDirectoryPath {
+            let name = file.lastPathComponent
+            let bytes = try Data(contentsOf: file)
             #expect(bytes.range(of: Data(secret.utf8)) == nil, "secret still in \(name)")
         }
     }

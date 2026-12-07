@@ -6,12 +6,15 @@ import Testing
 @MainActor
 final class ClipboardWatcherTests {
     let pasteboard = NSPasteboard.withUniqueName()
+    /// Text copies as their text; other kinds as a short description.
     var captured: [String] = []
+    var contents: [ClipContent] = []
     var sources: [String?] = []
     lazy var watcher = ClipboardWatcher(
         pasteboard: pasteboard, frontmostAppID: { "com.example.Editor" }
     ) { [unowned self] copy in
-        self.captured.append(copy.text)
+        self.captured.append(copy.content.testDescription)
+        self.contents.append(copy.content)
         self.sources.append(copy.sourceAppID)
     }
 
@@ -24,7 +27,7 @@ final class ClipboardWatcherTests {
         pasteboard.clearContents()
         pasteboard.setString("old", forType: .string)
 
-        let watcher = ClipboardWatcher(pasteboard: pasteboard) { self.captured.append($0.text) }
+        let watcher = ClipboardWatcher(pasteboard: pasteboard) { self.captured.append($0.content.testDescription) }
         watcher.poll()
 
         #expect(captured.isEmpty)
@@ -42,6 +45,27 @@ final class ClipboardWatcherTests {
         watcher.poll()
 
         #expect(sources == ["com.example.Editor"])
+    }
+
+    @Test func recordsNothingWhilePaused() {
+        watcher.isPaused = true
+        copy("private")
+        watcher.poll()
+
+        #expect(captured.isEmpty)
+    }
+
+    /// Resuming must not pick up what was copied during the pause.
+    @Test func resumingDoesNotRecordWhatWasCopiedWhilePaused() {
+        watcher.isPaused = true
+        copy("private")
+        watcher.poll()
+        watcher.isPaused = false
+        watcher.poll()
+        copy("public")
+        watcher.poll()
+
+        #expect(captured == ["public"])
     }
 
     @Test func doesNotCaptureTheSameChangeTwice() {
@@ -64,7 +88,7 @@ final class ClipboardWatcherTests {
     /// Putting a history item back on the clipboard must not count as a new
     /// copy, or the item would jump to the top. Windows keeps the order too.
     @Test func ownWritesAreNotRecordedAsNewCopies() {
-        watcher.write("from history")
+        watcher.write(.text("from history"))
         watcher.poll()
 
         #expect(captured.isEmpty)
@@ -72,7 +96,7 @@ final class ClipboardWatcherTests {
     }
 
     @Test func aRealCopyAfterAnOwnWriteIsStillRecorded() {
-        watcher.write("from history")
+        watcher.write(.text("from history"))
         watcher.poll()
         copy("typed by hand")
         watcher.poll()
@@ -115,16 +139,127 @@ final class ClipboardWatcherTests {
         #expect(captured.isEmpty)
     }
 
-    @Test func ignoresCopiesWithoutText() {
+    @Test func ignoresCopiesWithNothingItUnderstands() {
         pasteboard.clearContents()
-        pasteboard.setData(Data([0x89, 0x50, 0x4E, 0x47]), forType: .png)
+        pasteboard.setData(Data([1, 2, 3]), forType: .init("com.example.private-format"))
         watcher.poll()
 
         #expect(captured.isEmpty)
     }
 
+    @Test func keepsFormattingAlongsideTheText() throws {
+        let rtf = try #require(NSAttributedString(string: "bold").rtf(from: NSRange(location: 0, length: 4)))
+        pasteboard.clearContents()
+        pasteboard.setString("bold", forType: .string)
+        pasteboard.setData(rtf, forType: .rtf)
+        watcher.poll()
+
+        #expect(contents == [.text("bold", rtf: rtf)])
+    }
+
+    @Test func capturesImages() throws {
+        let png = try Self.samplePNG()
+        pasteboard.clearContents()
+        pasteboard.setData(png, forType: .png)
+        watcher.poll()
+
+        #expect(contents == [.image(png: png)])
+    }
+
+    /// Many apps only put TIFF on the clipboard. PNG is far smaller on disk.
+    @Test func storesTiffImagesAsPng() throws {
+        let tiff = try #require(NSImage(data: try Self.samplePNG())?.tiffRepresentation)
+        pasteboard.clearContents()
+        pasteboard.setData(tiff, forType: .tiff)
+        watcher.poll()
+
+        guard case .image(let png) = try #require(contents.first) else {
+            Issue.record("expected an image"); return
+        }
+        #expect(png.starts(with: [0x89, 0x50, 0x4E, 0x47]))
+    }
+
+    @Test func capturesCopiedFiles() {
+        let files = [URL(fileURLWithPath: "/tmp/a.txt"), URL(fileURLWithPath: "/tmp/b.pdf")]
+        pasteboard.clearContents()
+        pasteboard.writeObjects(files as [NSURL])
+        watcher.poll()
+
+        #expect(contents == [.files(files)])
+    }
+
+    /// Finder puts a file's icon and name on the clipboard too; it's still a file.
+    @Test func aCopiedFileWinsOverItsIconAndName() throws {
+        let file = URL(fileURLWithPath: "/tmp/a.txt")
+        pasteboard.clearContents()
+        pasteboard.writeObjects([file as NSURL])
+        pasteboard.setData(try Self.samplePNG(), forType: .png)
+        pasteboard.setString("a.txt", forType: .string)
+        watcher.poll()
+
+        #expect(contents == [.files([file])])
+    }
+
+    @Test func skipsHugeCopies() {
+        copy(String(repeating: "x", count: ClipboardWatcher.maxTextLength + 1))
+        watcher.poll()
+
+        #expect(captured.isEmpty)
+    }
+
+    @Test func writesFormattedTextBack() throws {
+        let rtf = try #require(NSAttributedString(string: "bold").rtf(from: NSRange(location: 0, length: 4)))
+
+        watcher.write(.text("bold", rtf: rtf))
+
+        #expect(pasteboard.string(forType: .string) == "bold")
+        #expect(pasteboard.data(forType: .rtf) == rtf)
+    }
+
+    @Test func writesPlainTextOnlyWhenAsked() throws {
+        let rtf = try #require(NSAttributedString(string: "bold").rtf(from: NSRange(location: 0, length: 4)))
+
+        watcher.write(.text("bold", rtf: rtf), plainText: true)
+
+        #expect(pasteboard.string(forType: .string) == "bold")
+        #expect(pasteboard.data(forType: .rtf) == nil)
+    }
+
+    @Test func writesImagesAndFilesBack() throws {
+        let png = try Self.samplePNG()
+        watcher.write(.image(png: png))
+        #expect(pasteboard.data(forType: .png) == png)
+
+        let file = URL(fileURLWithPath: "/tmp/a.txt")
+        watcher.write(.files([file]))
+        let urls = pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL]
+        #expect(urls == [file])
+        watcher.poll()
+        #expect(captured.isEmpty)
+    }
+
+    static func samplePNG() throws -> Data {
+        let image = NSImage(size: NSSize(width: 4, height: 4), flipped: false) { rect in
+            NSColor.systemPink.setFill()
+            rect.fill()
+            return true
+        }
+        let tiff = try #require(image.tiffRepresentation)
+        return try #require(NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]))
+    }
+
     private func copy(_ text: String) {
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
+    }
+}
+
+extension ClipContent {
+    var testDescription: String {
+        switch self {
+        case .text(let text, _): text
+        case .image: "<image>"
+        case .files(let urls): urls.map(\.path).joined(separator: "\n")
+        }
     }
 }

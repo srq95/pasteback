@@ -1,4 +1,5 @@
 import AppKit
+import Observation
 import OSLog
 
 /// Watches a pasteboard for new copies.
@@ -7,12 +8,18 @@ import OSLog
 /// `changeCount`, which is cheap and doesn't read the clipboard's contents.
 /// Contents are read only when the count changes.
 @MainActor
+@Observable
 final class ClipboardWatcher {
     /// A new copy, and the app that was frontmost when it was made.
     struct Copy: Equatable {
-        var text: String
+        var content: ClipContent
         var sourceAppID: String?
     }
+
+    /// Bigger copies (a whole log file, say) aren't kept: about 2 MB of text.
+    static let maxTextLength = 2_000_000
+    /// Images over 20 MB aren't kept.
+    static let maxImageBytes = 20_000_000
 
     /// Types that password managers and other apps add to mark a copy as
     /// secret or temporary. See https://nspasteboard.org
@@ -26,14 +33,18 @@ final class ClipboardWatcher {
     /// finish writing to it (about 3 seconds at the default interval).
     static let maxEmptyRetries = 10
 
-    private let pasteboard: NSPasteboard
-    private let frontmostAppID: () -> String?
-    private let onCopy: (Copy) -> Void
-    private var lastChangeCount: Int
-    private var retryingChangeCount: Int?
-    private var emptyRetries = 0
-    private var timer: Timer?
-    private let logger = Logger(
+    /// While paused, copies aren't recorded (for example while handling
+    /// passwords). Not saved: PasteBack always starts recording.
+    var isPaused = false
+
+    @ObservationIgnored private let pasteboard: NSPasteboard
+    @ObservationIgnored private let frontmostAppID: () -> String?
+    @ObservationIgnored private let onCopy: (Copy) -> Void
+    @ObservationIgnored private var lastChangeCount: Int
+    @ObservationIgnored private var retryingChangeCount: Int?
+    @ObservationIgnored private var emptyRetries = 0
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private let logger = Logger(
         subsystem: "io.github.srq95.pasteback", category: "clipboard"
     )
 
@@ -69,11 +80,10 @@ final class ClipboardWatcher {
         timer = nil
     }
 
-    /// Puts text on the clipboard without recording it as a new copy, so a
-    /// history item keeps its place in the list.
-    func write(_ text: String) {
-        pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
+    /// Puts content on the clipboard without recording it as a new copy, so
+    /// a history item keeps its place in the list.
+    func write(_ content: ClipContent, plainText: Bool = false) {
+        content.write(to: pasteboard, plainText: plainText)
         lastChangeCount = pasteboard.changeCount
     }
 
@@ -81,6 +91,10 @@ final class ClipboardWatcher {
     func poll() {
         let changeCount = pasteboard.changeCount
         guard changeCount != lastChangeCount else { return }
+        guard !isPaused else {
+            lastChangeCount = changeCount
+            return
+        }
 
         let types = Set(pasteboard.types ?? [])
         // Apps clear the clipboard and then write to it. Writing doesn't change
@@ -99,13 +113,14 @@ final class ClipboardWatcher {
             logger.info("Skipped a copy marked as secret or temporary")
             return
         }
-        guard let text = pasteboard.string(forType: .string) else {
-            logger.info("Skipped a copy with no text")
+        guard let content = ClipContent(
+            pasteboard: pasteboard, maxTextLength: Self.maxTextLength, maxImageBytes: Self.maxImageBytes
+        ) else {
+            logger.info("Skipped a copy that's empty, too large, or in a format PasteBack doesn't keep")
             return
         }
 
-        // Content is logged as private: visible while debugging, redacted otherwise.
-        logger.info("New copy (\(text.count) characters): \(text, privacy: .private)")
-        onCopy(Copy(text: text, sourceAppID: frontmostAppID()))
+        logger.info("New copy")
+        onCopy(Copy(content: content, sourceAppID: frontmostAppID()))
     }
 }

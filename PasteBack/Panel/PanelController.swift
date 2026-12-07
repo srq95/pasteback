@@ -52,7 +52,8 @@ final class PanelController {
 
     private func choose(_ item: ClipItem) {
         hide()
-        watcher.write(item.text)
+        guard let content = history.content(of: item) else { return }
+        watcher.write(content)
         // Without Accessibility permission this asks for it instead; the item
         // is on the clipboard either way, so Cmd+V still works.
         paster.paste()
