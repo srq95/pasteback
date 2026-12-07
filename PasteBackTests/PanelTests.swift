@@ -71,3 +71,73 @@ struct PanelSelectionTests {
         #expect(model.selection == 0)
     }
 }
+
+@MainActor
+struct PanelHoverTests {
+    @Test func movingTheMouseOverAnItemSelectsIt() {
+        let model = PanelModel()
+        model.hover(index: 2, mouse: NSPoint(x: 10, y: 10))
+
+        #expect(model.selection == 2)
+    }
+
+    /// When the list scrolls under a mouse that hasn't moved, the item that
+    /// ends up under it must not steal the keyboard selection.
+    @Test func ignoresHoverWhenOnlyTheListMovedUnderAStillMouse() {
+        let model = PanelModel()
+        model.hover(index: 0, mouse: NSPoint(x: 10, y: 10))
+        model.move(by: 1, count: 5)
+        model.move(by: 1, count: 5)
+
+        model.hover(index: 1, mouse: NSPoint(x: 10, y: 10))
+
+        #expect(model.selection == 2)
+    }
+
+    @Test func resetStartsFreshAtTheTop() {
+        let model = PanelModel()
+        model.move(by: 1, count: 5)
+        let before = model.openCount
+
+        model.reset()
+
+        #expect(model.selection == 0)
+        #expect(model.openCount == before + 1)
+    }
+}
+
+@MainActor
+struct HistoryPanelKeyTests {
+    /// Keys must reach the panel even when a view inside it (for example the
+    /// list's scroll view after a click) has keyboard focus.
+    @Test(arguments: [
+        (UInt16(126), HistoryPanel.Key.up),
+        (UInt16(125), HistoryPanel.Key.down),
+        (UInt16(36), HistoryPanel.Key.choose),
+        (UInt16(53), HistoryPanel.Key.dismiss),
+    ])
+    func keysReachThePanelEvenWhenAnInnerViewHasFocus(keyCode: UInt16, expected: HistoryPanel.Key) throws {
+        let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 100, height: 100))
+        let panel = HistoryPanel(contentView: scrollView)
+        var received: [HistoryPanel.Key] = []
+        panel.onKey = { received.append($0) }
+        panel.makeFirstResponder(scrollView)
+
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: panel.windowNumber, context: nil, characters: "",
+            charactersIgnoringModifiers: "", isARepeat: false, keyCode: keyCode
+        ))
+        panel.sendEvent(event)
+
+        #expect(received == [expected])
+    }
+
+    @Test func hasNoTitleBarToOffsetTheMouse() {
+        let panel = HistoryPanel(contentView: NSView())
+
+        #expect(!panel.styleMask.contains(.titled))
+        #expect(panel.styleMask.contains(.nonactivatingPanel))
+        #expect(panel.canBecomeKey)
+    }
+}

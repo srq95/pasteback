@@ -27,7 +27,7 @@ final class PanelController {
     }
 
     func show() {
-        model.selection = 0
+        model.reset()
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
         if let screen {

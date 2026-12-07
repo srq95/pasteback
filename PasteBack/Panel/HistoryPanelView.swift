@@ -28,6 +28,9 @@ struct HistoryPanelView: View {
         .frame(width: Self.size.width, height: Self.size.height)
         .background(.regularMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .ignoresSafeArea()
+        // A new identity on every opening resets scroll position and hover state.
+        .id(model.openCount)
     }
 
     private var list: some View {
@@ -37,7 +40,11 @@ struct HistoryPanelView: View {
                     ForEach(Array(history.items.enumerated()), id: \.element.id) { index, item in
                         HistoryRow(item: item, isSelected: index == model.selection)
                             .id(index)
-                            .onHover { if $0 { model.selection = index } }
+                            .onContinuousHover { phase in
+                                if case .active = phase {
+                                    model.hover(index: index, mouse: NSEvent.mouseLocation)
+                                }
+                            }
                             .onTapGesture { onChoose(item) }
                     }
                 }

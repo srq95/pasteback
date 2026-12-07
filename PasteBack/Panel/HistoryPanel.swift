@@ -14,7 +14,7 @@ final class HistoryPanel: NSPanel {
     init(contentView: NSView) {
         super.init(
             contentRect: NSRect(origin: .zero, size: contentView.fittingSize),
-            styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView],
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: true
         )
@@ -24,16 +24,11 @@ final class HistoryPanel: NSPanel {
         hidesOnDeactivate = false
         becomesKeyOnlyIfNeeded = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
-        titleVisibility = .hidden
-        titlebarAppearsTransparent = true
         isMovableByWindowBackground = false
         isOpaque = false
         backgroundColor = .clear
         hasShadow = true
         animationBehavior = .utilityWindow
-        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-            standardWindowButton(button)?.isHidden = true
-        }
     }
 
     // A non-activating panel only gets arrow keys and Enter if it can become key.
@@ -45,18 +40,24 @@ final class HistoryPanel: NSPanel {
         onResignKey?()
     }
 
-    override func keyDown(with event: NSEvent) {
-        switch Int(event.keyCode) {
-        case 126: onKey?(.up)             // ↑
-        case 125: onKey?(.down)           // ↓
-        case 36, 76: onKey?(.choose)      // Return, keypad Enter
-        case 53: onKey?(.dismiss)         // Esc
-        default: super.keyDown(with: event)
+    /// Handles the panel's keys before any view inside it sees them. Otherwise
+    /// a focused view, such as the list's scroll view after a click, would use
+    /// the arrow keys to scroll instead.
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, let key = Self.key(for: event.keyCode) {
+            onKey?(key)
+            return
         }
+        super.sendEvent(event)
     }
 
-    // Esc can also arrive as the standard "cancel" action.
-    override func cancelOperation(_ sender: Any?) {
-        onKey?(.dismiss)
+    private static func key(for keyCode: UInt16) -> Key? {
+        switch keyCode {
+        case 126: .up           // ↑
+        case 125: .down         // ↓
+        case 36, 76: .choose    // Return, keypad Enter
+        case 53: .dismiss       // Esc
+        default: nil
+        }
     }
 }
