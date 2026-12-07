@@ -42,6 +42,13 @@ one to paste it into the app you're using.
 
 Press **⌃⌘V** to open your clipboard history.
 
+**Or with [Homebrew](https://brew.sh):**
+
+```sh
+brew trust srq95/tap          # once: Homebrew asks before using a personal tap
+brew install --cask srq95/tap/pasteback
+```
+
 ## Requirements
 
 - macOS 14 or later

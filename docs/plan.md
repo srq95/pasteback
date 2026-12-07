@@ -133,5 +133,9 @@ each part is committed locally. Nothing is pushed until C1 is approved.
 - Distribution: free for now (no paid Apple Developer account).
 - Done: A1 exclude apps, A2 search, A3 preview, A4 forget, B icon, and a
   DMG script (`scripts/make-dmg.sh`, universal, about 2 MB).
-- Open: how release builds are signed (the development certificate embeds
-  the developer's Apple ID email), then C1 GitHub, C2 release, C3 Sparkle.
+- Release signing: a self-made "PasteBack Release" certificate in the
+  login keychain (no email in the signature; stable identity so users keep
+  their Accessibility permission across updates).
+- Done: C1 github.com/srq95/pasteback (public), C2 release v0.1.0 with the
+  DMG, plus Homebrew via github.com/srq95/homebrew-tap.
+- Next: C3 Sparkle automatic updates.
