@@ -11,13 +11,20 @@ struct SettingsView: View {
     let history: HistoryStore
     let excluded: ExcludedApps
     let forgetting: ForgetScheduler
-    @State private var tab: SettingsTab
+    @Bindable private var navigation: SettingsNavigation
+    private var tab: SettingsTab {
+        get { navigation.tab }
+        nonmutating set { navigation.tab = newValue }
+    }
 
-    init(history: HistoryStore, excluded: ExcludedApps, forgetting: ForgetScheduler, initialTab: SettingsTab = .general) {
+    init(
+        history: HistoryStore, excluded: ExcludedApps, forgetting: ForgetScheduler,
+        initialTab: SettingsTab = .general, navigation: SettingsNavigation? = nil
+    ) {
         self.history = history
         self.excluded = excluded
         self.forgetting = forgetting
-        _tab = State(initialValue: initialTab)
+        self.navigation = navigation ?? SettingsNavigation(tab: initialTab)
     }
 
     var body: some View {
@@ -48,7 +55,9 @@ struct SettingsView: View {
             )
         }
         .background(WindowAccessor { window = $0 })
-        .onChange(of: tab) { _, _ in fitWindow() }
+        // Fit once the new tab has been measured. (Fitting on the tab change
+        // itself would use the previous tab's height, then correct it: a
+        // visible jump.)
         .onChange(of: contentHeight) { _, _ in fitWindow() }
         .frame(width: 540)
         .navigationTitle(tab.title)
@@ -84,6 +93,14 @@ struct SettingsView: View {
         case .about: AboutTab()
         }
     }
+}
+
+/// Which Settings tab is open (shared so tests can switch tabs).
+@MainActor
+@Observable
+final class SettingsNavigation {
+    var tab: SettingsTab
+    init(tab: SettingsTab = .general) { self.tab = tab }
 }
 
 enum SettingsTab: String, CaseIterable, Identifiable {

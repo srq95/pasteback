@@ -15,8 +15,11 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     init<Content: View>(content: @escaping () -> Content) {
         self.makeContent = {
             let controller = NSHostingController(rootView: content())
-            // The window follows the content's size (Settings caps its height).
-            controller.sizingOptions = [.minSize, .maxSize, .preferredContentSize]
+            // Only minimum and maximum sizes come from SwiftUI. Settings fits
+            // the window to each tab itself, keeping the top edge in place; if
+            // the hosting controller also resized it (from the bottom edge),
+            // the two would fight and the window would jump on tab changes.
+            controller.sizingOptions = [.minSize, .maxSize]
             return controller
         }
     }
@@ -36,6 +39,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 
     var isOpen: Bool { window?.isVisible ?? false }
+
+    /// For tests.
+    var currentWindow: NSWindow? { window }
 
     func windowWillClose(_ notification: Notification) {
         // Free the whole Settings UI once it's closed.
