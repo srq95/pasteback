@@ -43,9 +43,20 @@ struct HistoryStoreTests {
     @Test func clearRemovesEverything() {
         store.add("one")
         store.add("two")
-        store.clear()
+        store.clear(pasteboard: NSPasteboard.withUniqueName())
 
         #expect(store.items.isEmpty)
+    }
+
+    @Test func clearAlsoEmptiesTheClipboard() {
+        let pasteboard = NSPasteboard.withUniqueName()
+        pasteboard.clearContents()
+        pasteboard.setString("secret", forType: .string)
+        store.add("secret")
+
+        store.clear(pasteboard: pasteboard)
+
+        #expect(pasteboard.string(forType: .string) == nil)
     }
 
     @Test func copyPutsTheItemBackOnTheClipboard() throws {
@@ -66,7 +77,7 @@ struct HistoryStoreTests {
         let secret = "s3cr3t-token-\(UUID().uuidString)"
 
         store.add(secret)
-        store.clear()
+        store.clear(pasteboard: NSPasteboard.withUniqueName())
 
         let folder = url.deletingLastPathComponent()
         for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) {

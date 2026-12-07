@@ -37,8 +37,9 @@ final class HistoryStore {
 
     init(container: ModelContainer, limit: Int = defaultLimit) {
         self.context = ModelContext(container)
-        let url = container.configurations.first?.url
-        self.storeURL = url.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+        // An in-memory store reports /dev/null as its location.
+        let configuration = container.configurations.first
+        self.storeURL = configuration?.isStoredInMemoryOnly == false ? configuration?.url : nil
         self.limit = limit
         reload()
     }
@@ -57,11 +58,13 @@ final class HistoryStore {
     }
 
     /// Deletes everything, including the leftover copies of deleted text
-    /// that the database would otherwise keep in its unused space.
-    func clear() {
+    /// that the database would otherwise keep in its unused space. Also
+    /// empties the clipboard, so the last copy can't still be pasted.
+    func clear(pasteboard: NSPasteboard = .general) {
         for item in items { context.delete(item) }
         save()
         wipeDeletedData()
+        pasteboard.clearContents()
     }
 
     /// Puts an item back on the clipboard. The watcher then sees the change
