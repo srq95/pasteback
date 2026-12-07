@@ -138,4 +138,8 @@ each part is committed locally. Nothing is pushed until C1 is approved.
   their Accessibility permission across updates).
 - Done: C1 github.com/srq95/pasteback (public), C2 release v0.1.0 with the
   DMG, plus Homebrew via github.com/srq95/homebrew-tap.
+- Website: https://srq95.github.io/pasteback/ (GitHub Pages from `docs/`),
+  with a live demo of the panel and real screenshots
+  (`scripts/screenshots.sh`). Downloads use the fixed release asset
+  `PasteBack.dmg`, so the site never needs editing for a new version.
 - Next: C3 Sparkle automatic updates.
