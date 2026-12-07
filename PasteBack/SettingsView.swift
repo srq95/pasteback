@@ -54,7 +54,13 @@ struct SettingsView: View {
                 maxHeight: Self.maxContentHeight
             )
         }
-        .background(WindowAccessor { window = $0 })
+        .background(WindowAccessor { found in
+            // Fit as soon as the window is known: the first measurement can
+            // arrive before it, and the window would stay at its minimum.
+            guard window !== found else { return }
+            window = found
+            fitWindow(animated: false)
+        })
         // Fit once the new tab has been measured. (Fitting on the tab change
         // itself would use the previous tab's height, then correct it: a
         // visible jump.)
@@ -78,9 +84,9 @@ struct SettingsView: View {
 
     /// Grows or shrinks the window to fit the open tab, keeping its top edge
     /// in place.
-    private func fitWindow() {
+    private func fitWindow(animated: Bool = true) {
         guard let window, contentHeight > 0, visibleHeight > 0 else { return }
-        WindowFit.resize(window, by: fittedHeight - visibleHeight, animate: true)
+        WindowFit.resize(window, by: fittedHeight - visibleHeight, animate: animated && window.isVisible)
     }
 
     @ViewBuilder

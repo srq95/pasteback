@@ -46,3 +46,31 @@ struct SettingsWindowTests {
         #expect(Set(heights.map { Int($0) }).count > 2) // it really did resize per tab
     }
 }
+
+@MainActor
+struct SettingsFirstOpenTests {
+    /// The first open must already have the right size, the same as after
+    /// switching to another tab and back.
+    @Test func generalOpensAtItsFullSize() async throws {
+        let history = HistoryStore(container: try HistoryStore.makeContainer(inMemory: true))
+        let excluded = ExcludedApps(defaults: try #require(UserDefaults(suiteName: UUID().uuidString)))
+        let navigation = SettingsNavigation(tab: .general)
+        let controller = SettingsWindowController {
+            SettingsView(history: history, excluded: excluded, forgetting: ForgetScheduler(history: history), navigation: navigation)
+        }
+        controller.show()
+        let window = try #require(controller.currentWindow)
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(600))
+        let firstOpen = window.frame.height
+
+        navigation.tab = .about
+        try await Task.sleep(for: .milliseconds(800))
+        navigation.tab = .general
+        try await Task.sleep(for: .milliseconds(800))
+        let afterSwitching = window.frame.height
+
+        print("General: first open \(Int(firstOpen)), after switching back \(Int(afterSwitching))")
+        #expect(abs(firstOpen - afterSwitching) < 1)
+    }
+}
