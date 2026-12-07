@@ -124,3 +124,14 @@ change, exported at every size macOS needs (16 px to 1024 px).
 
 A1 → A4 → A2 → A3 → B → C1 → C2 → C3. Every feature gets tests first, and
 each part is committed locally. Nothing is pushed until C1 is approved.
+
+### Decisions and status (7 Dec 2026)
+
+- Search: yes. Panel actions moved to ⌘1–⌘9, ⌘P, ⌘⌫, ⌘Y.
+- Forget history: default **when the Mac shuts down or restarts**; pinned
+  items are kept unless "Forget pinned items too" is on.
+- Distribution: free for now (no paid Apple Developer account).
+- Done: A1 exclude apps, A2 search, A3 preview, A4 forget, B icon, and a
+  DMG script (`scripts/make-dmg.sh`, universal, about 2 MB).
+- Open: how release builds are signed (the development certificate embeds
+  the developer's Apple ID email), then C1 GitHub, C2 release, C3 Sparkle.
