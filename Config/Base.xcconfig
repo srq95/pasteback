@@ -1,0 +1,6 @@
+// Shared build settings. Signing team is per developer: copy
+// Local.xcconfig.example to Local.xcconfig and put your own team ID in it.
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = Apple Development
+
+#include? "Local.xcconfig"

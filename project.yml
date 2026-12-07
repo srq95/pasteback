@@ -1,0 +1,54 @@
+name: PasteBack
+options:
+  bundleIdPrefix: io.github.srq95
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  PasteBack:
+    type: application
+    platform: macOS
+    sources: [PasteBack]
+    info:
+      path: PasteBack/Info.plist
+      properties:
+        CFBundleDisplayName: PasteBack
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSUIElement: true
+        NSHumanReadableCopyright: "© 2026 Shariq Shahid. MIT License."
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.srq95.pasteback
+        ENABLE_HARDENED_RUNTIME: YES
+
+  PasteBackTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [PasteBackTests]
+    dependencies:
+      - target: PasteBack
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.srq95.pasteback.tests
+
+schemes:
+  PasteBack:
+    build:
+      targets:
+        PasteBack: all
+    test:
+      targets: [PasteBackTests]
