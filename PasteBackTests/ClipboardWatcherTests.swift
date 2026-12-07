@@ -7,8 +7,12 @@ import Testing
 final class ClipboardWatcherTests {
     let pasteboard = NSPasteboard.withUniqueName()
     var captured: [String] = []
-    lazy var watcher = ClipboardWatcher(pasteboard: pasteboard) { [unowned self] text in
-        self.captured.append(text)
+    var sources: [String?] = []
+    lazy var watcher = ClipboardWatcher(
+        pasteboard: pasteboard, frontmostAppID: { "com.example.Editor" }
+    ) { [unowned self] copy in
+        self.captured.append(copy.text)
+        self.sources.append(copy.sourceAppID)
     }
 
     init() {
@@ -20,7 +24,7 @@ final class ClipboardWatcherTests {
         pasteboard.clearContents()
         pasteboard.setString("old", forType: .string)
 
-        let watcher = ClipboardWatcher(pasteboard: pasteboard) { self.captured.append($0) }
+        let watcher = ClipboardWatcher(pasteboard: pasteboard) { self.captured.append($0.text) }
         watcher.poll()
 
         #expect(captured.isEmpty)
@@ -31,6 +35,13 @@ final class ClipboardWatcherTests {
         watcher.poll()
 
         #expect(captured == ["hello"])
+    }
+
+    @Test func recordsTheAppThatWasFrontmostWhenCopying() {
+        copy("hello")
+        watcher.poll()
+
+        #expect(sources == ["com.example.Editor"])
     }
 
     @Test func doesNotCaptureTheSameChangeTwice() {

@@ -8,6 +8,12 @@ import OSLog
 /// Contents are read only when the count changes.
 @MainActor
 final class ClipboardWatcher {
+    /// A new copy, and the app that was frontmost when it was made.
+    struct Copy: Equatable {
+        var text: String
+        var sourceAppID: String?
+    }
+
     /// Types that password managers and other apps add to mark a copy as
     /// secret or temporary. See https://nspasteboard.org
     static let ignoredTypes: Set<NSPasteboard.PasteboardType> = [
@@ -21,7 +27,8 @@ final class ClipboardWatcher {
     static let maxEmptyRetries = 10
 
     private let pasteboard: NSPasteboard
-    private let onCopy: (String) -> Void
+    private let frontmostAppID: () -> String?
+    private let onCopy: (Copy) -> Void
     private var lastChangeCount: Int
     private var retryingChangeCount: Int?
     private var emptyRetries = 0
@@ -31,9 +38,16 @@ final class ClipboardWatcher {
     )
 
     /// - Parameters:
-    ///   - onCopy: Called on the main actor with the text of each new copy.
-    init(pasteboard: NSPasteboard = .general, onCopy: @escaping (String) -> Void) {
+    ///   - frontmostAppID: The app the copy most likely came from. Polling
+    ///     notices a copy within 0.3 s, so it's almost always the right one.
+    ///   - onCopy: Called on the main actor for each new copy.
+    init(
+        pasteboard: NSPasteboard = .general,
+        frontmostAppID: @escaping () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier },
+        onCopy: @escaping (Copy) -> Void
+    ) {
         self.pasteboard = pasteboard
+        self.frontmostAppID = frontmostAppID
         self.onCopy = onCopy
         // Whatever is on the clipboard at launch was copied before we started.
         self.lastChangeCount = pasteboard.changeCount
@@ -92,6 +106,6 @@ final class ClipboardWatcher {
 
         // Content is logged as private: visible while debugging, redacted otherwise.
         logger.info("New copy (\(text.count) characters): \(text, privacy: .private)")
-        onCopy(text)
+        onCopy(Copy(text: text, sourceAppID: frontmostAppID()))
     }
 }

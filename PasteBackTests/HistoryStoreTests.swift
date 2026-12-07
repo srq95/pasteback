@@ -33,6 +33,19 @@ struct HistoryStoreTests {
         #expect(store.items.map(\.text) == ["d", "c", "b"])
     }
 
+    @Test func remembersWhichAppTheCopyCameFrom() {
+        store.add("one", sourceAppID: "com.apple.Safari")
+
+        #expect(store.items.first?.sourceAppID == "com.apple.Safari")
+    }
+
+    @Test func copyingAgainFromAnotherAppUpdatesTheSource() {
+        store.add("one", sourceAppID: "com.apple.Safari")
+        store.add("one", sourceAppID: "com.apple.Notes")
+
+        #expect(store.items.map(\.sourceAppID) == ["com.apple.Notes"])
+    }
+
     @Test(arguments: ["", "   ", "\n\t "])
     func ignoresBlankText(text: String) {
         store.add(text)

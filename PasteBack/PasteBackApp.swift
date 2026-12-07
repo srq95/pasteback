@@ -10,7 +10,7 @@ struct PasteBackApp: App {
 
     init() {
         let history = HistoryStore(container: Self.makeContainer())
-        let watcher = ClipboardWatcher { history.add($0) }
+        let watcher = ClipboardWatcher { history.add($0.text, sourceAppID: $0.sourceAppID) }
         watcher.start()
         _history = State(initialValue: history)
         self.watcher = watcher
@@ -19,26 +19,16 @@ struct PasteBackApp: App {
 
     var body: some Scene {
         MenuBarExtra("PasteBack", systemImage: "list.clipboard") {
-            Button("Show Clipboard History") { panel.show() }
-                .keyboardShortcut("v", modifiers: [.command, .control])
-            Divider()
+            MenuBarView(
+                history: history,
+                onShowPanel: { panel.show() },
+                onCopy: { watcher.write($0.text) }
+            )
+        }
+        .menuBarExtraStyle(.window)
 
-            if history.items.isEmpty {
-                Text("Nothing copied yet")
-            } else {
-                ForEach(history.items) { item in
-                    Button(item.text.menuPreview) { watcher.write(item.text) }
-                }
-                Divider()
-                Button("Clear History") { history.clear() }
-            }
-
-            Divider()
-
-            Button("Quit PasteBack") {
-                NSApplication.shared.terminate(nil)
-            }
-            .keyboardShortcut("q")
+        Settings {
+            SettingsView()
         }
     }
 
@@ -53,13 +43,5 @@ struct PasteBackApp: App {
             // An in-memory container only fails if the model itself is broken.
             return try! HistoryStore.makeContainer(inMemory: true)
         }
-    }
-}
-
-private extension String {
-    /// First line, shortened, so long copies don't stretch the menu.
-    var menuPreview: String {
-        let firstLine = split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
-        return firstLine.count > 40 ? firstLine.prefix(40) + "…" : firstLine
     }
 }

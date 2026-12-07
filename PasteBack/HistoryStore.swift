@@ -11,10 +11,13 @@ final class ClipItem {
     var text: String
     /// When this text was last copied. Copying it again moves it to the top.
     var copiedAt: Date
+    /// Bundle ID of the app it was copied from, if known.
+    var sourceAppID: String?
 
-    init(text: String, copiedAt: Date = .now) {
+    init(text: String, copiedAt: Date = .now, sourceAppID: String? = nil) {
         self.text = text
         self.copiedAt = copiedAt
+        self.sourceAppID = sourceAppID
     }
 }
 
@@ -45,13 +48,14 @@ final class HistoryStore {
     }
 
     /// Adds a copy, or moves it to the top if the same text is already there.
-    func add(_ text: String) {
+    func add(_ text: String, sourceAppID: String? = nil) {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
 
         if let existing = items.first(where: { $0.text == text }) {
             existing.copiedAt = .now
+            existing.sourceAppID = sourceAppID
         } else {
-            context.insert(ClipItem(text: text))
+            context.insert(ClipItem(text: text, sourceAppID: sourceAppID))
         }
         save()
         trimToLimit()
