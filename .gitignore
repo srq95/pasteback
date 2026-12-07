@@ -23,3 +23,6 @@ xcuserdata/
 
 # Per-developer signing settings
 Config/Local.xcconfig
+
+# Built installers
+dist/
