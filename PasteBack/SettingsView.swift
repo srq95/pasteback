@@ -10,6 +10,7 @@ import SwiftUI
 struct SettingsView: View {
     let history: HistoryStore
     let excluded: ExcludedApps
+    let forgetting: ForgetScheduler
     @State private var tab = SettingsTab.general
 
     var body: some View {
@@ -30,7 +31,7 @@ struct SettingsView: View {
                 case .general: GeneralTab(history: history)
                 case .appearance: AppearanceTab()
                 case .shortcuts: ShortcutsTab()
-                case .privacy: PrivacyTab(history: history, excluded: excluded)
+                case .privacy: PrivacyTab(history: history, excluded: excluded, forgetting: forgetting)
                 case .about: AboutTab()
                 }
             }
@@ -223,6 +224,7 @@ private struct ShortcutsTab: View {
 private struct PrivacyTab: View {
     let history: HistoryStore
     let excluded: ExcludedApps
+    let forgetting: ForgetScheduler
 
     @State private var canPaste = AXIsProcessTrusted()
     @State private var confirmClear = false
@@ -241,6 +243,8 @@ private struct PrivacyTab: View {
                     SettingLabel("Paste for you", detail: "Accessibility access lets PasteBack press ⌘V in the app you're using.", symbol: "hand.raised", color: .orange)
                 }
             }
+
+            ForgetSection(forgetting: forgetting)
 
             ExcludedAppsSection(excluded: excluded)
 
@@ -535,6 +539,48 @@ private struct FlowingButtons: View {
                     .overlay(Capsule().strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
                 }
                 .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+// MARK: - Forget
+
+private struct ForgetSection: View {
+    let forgetting: ForgetScheduler
+
+    @AppStorage(ForgetWhen.storageKey) private var forgetWhen = ForgetWhen.default
+    @AppStorage(MaxAge.storageKey) private var maxAge = MaxAge.default
+    @AppStorage(ForgetScheduler.forgetPinnedKey) private var forgetPinned = false
+
+    var body: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 10) {
+                SettingLabel("Forget everything", detail: "Erase the history automatically.", symbol: "power.circle", color: .indigo)
+                Picker("Forget everything", selection: $forgetWhen) {
+                    ForEach(ForgetWhen.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.radioGroup)
+                .labelsHidden()
+                .padding(.leading, 32)
+            }
+
+            Picker(selection: $maxAge) {
+                ForEach(MaxAge.allCases) { Text($0.title).tag($0) }
+            } label: {
+                SettingLabel("Remove items older than", symbol: "calendar.badge.clock", color: .teal)
+            }
+            .onChange(of: maxAge) { _, _ in forgetting.removeExpired() }
+
+            Toggle(isOn: $forgetPinned) {
+                SettingLabel("Forget pinned items too", detail: "Off: pinned items are kept, as with Clear History.", symbol: "pin", color: .pink)
+            }
+        } header: {
+            Text("Forget history")
+        } footer: {
+            if forgetWhen == .shutdown {
+                Text("Also applies after logging out, a power cut or a forced restart.")
+                    .foregroundStyle(.secondary)
             }
         }
     }

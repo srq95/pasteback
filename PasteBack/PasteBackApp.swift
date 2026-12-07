@@ -7,10 +7,15 @@ struct PasteBackApp: App {
     @State private var history: HistoryStore
     private let watcher: ClipboardWatcher
     private let excluded: ExcludedApps
+    private let forgetting: ForgetScheduler
     private let panel: PanelController
 
     init() {
-        UserDefaults.standard.register(defaults: [HistoryStore.limitKey: HistoryStore.defaultLimit])
+        UserDefaults.standard.register(defaults: [
+            HistoryStore.limitKey: HistoryStore.defaultLimit,
+            ForgetWhen.storageKey: ForgetWhen.default.rawValue,
+            MaxAge.storageKey: MaxAge.default.rawValue,
+        ])
         let history = HistoryStore(
             container: Self.makeContainer(),
             limit: UserDefaults.standard.integer(forKey: HistoryStore.limitKey)
@@ -20,7 +25,10 @@ struct PasteBackApp: App {
             history.add($0.content, sourceAppID: $0.sourceAppID)
         }
         watcher.start()
+        let forgetting = ForgetScheduler(history: history)
+        forgetting.start()
         _history = State(initialValue: history)
+        self.forgetting = forgetting
         self.excluded = excluded
         self.watcher = watcher
         self.panel = PanelController(history: history, watcher: watcher)
@@ -38,7 +46,7 @@ struct PasteBackApp: App {
         .menuBarExtraStyle(.window)
 
         Settings {
-            SettingsView(history: history, excluded: excluded)
+            SettingsView(history: history, excluded: excluded, forgetting: forgetting)
         }
     }
 

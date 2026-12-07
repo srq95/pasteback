@@ -34,7 +34,7 @@ brew install xcodegen
 cp Config/Local.xcconfig.example Config/Local.xcconfig   # then set your team ID
 xcodegen generate
 open PasteBack.xcodeproj                                 # or build from the terminal:
-xcodebuild -scheme PasteBack -destination 'platform=macOS' -derivedDataPath build test
+xcodebuild -scheme PasteBack -destination 'platform=macOS' -derivedDataPath build.noindex test
 ```
 
 The Xcode project is generated from `project.yml` and isn't committed.

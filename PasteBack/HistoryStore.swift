@@ -156,6 +156,15 @@ final class HistoryStore {
         trimToLimit()
     }
 
+    /// Automatic forgetting. Unlike `clear`, leaves the clipboard alone.
+    func forgetAll(includingPinned: Bool) {
+        remove(items.filter { includingPinned || !$0.isPinned })
+    }
+
+    func forget(olderThan cutoff: Date, includingPinned: Bool) {
+        remove(items.filter { $0.copiedAt < cutoff && (includingPinned || !$0.isPinned) })
+    }
+
     func delete(_ item: ClipItem) {
         remove([item])
     }

@@ -3,6 +3,8 @@
 
 # Xcode
 build/
+# Build folder; the .noindex suffix keeps test builds out of Spotlight and Launchpad
+build.noindex/
 DerivedData/
 *.xcuserstate
 xcuserdata/
