@@ -12,6 +12,16 @@ extension KeyboardShortcuts.Name {
 enum Preference {
     /// When off, choosing an item only copies it; you press Cmd+V yourself.
     static let pasteDirectly = "pasteDirectly"
+    /// Free the panel's UI, caches and unused heap a while after last use.
+    static let saveMemoryWhenIdle = "saveMemoryWhenIdle"
+    /// Show the icon and dropdown in the menu bar.
+    static let showInMenuBar = "showInMenuBar"
+    /// Seconds before memory is freed (not in Settings; for testing).
+    static let idleReleaseSeconds = "idleReleaseSeconds"
+
+    static func registerDefaults(in defaults: UserDefaults = .standard) {
+        defaults.register(defaults: [pasteDirectly: true, saveMemoryWhenIdle: true, showInMenuBar: true])
+    }
 }
 
 /// Shows and hides the history panel, and handles its keys.
@@ -21,26 +31,62 @@ final class PanelController {
     private let watcher: ClipboardWatcher
     private let paster = Paster()
     private let model = PanelModel()
-    private lazy var panel = makePanel()
-    private lazy var previewPanel = makePreviewPanel()
+    private let defaults: UserDefaults
+    private let idleDelay: TimeInterval
 
-    init(history: HistoryStore, watcher: ClipboardWatcher) {
+    // Built on first use and freed again when idle (see `scheduleIdleRelease`).
+    private var panelStorage: HistoryPanel?
+    private var previewStorage: PreviewPanel?
+    private var idleRelease: DispatchWorkItem?
+
+    private var panel: HistoryPanel {
+        if let panelStorage { return panelStorage }
+        let panel = makePanel()
+        panelStorage = panel
+        return panel
+    }
+
+    private var previewPanel: PreviewPanel {
+        if let previewStorage { return previewStorage }
+        let preview = makePreviewPanel()
+        previewStorage = preview
+        return preview
+    }
+
+    var isPanelLoaded: Bool { panelStorage != nil }
+    var isPanelVisible: Bool { panelStorage?.isVisible ?? false }
+
+    init(
+        history: HistoryStore,
+        watcher: ClipboardWatcher,
+        defaults: UserDefaults = .standard,
+        idleDelay: TimeInterval? = nil,
+        registersShortcut: Bool = true
+    ) {
         self.history = history
         self.watcher = watcher
-        UserDefaults.standard.register(defaults: [Preference.pasteDirectly: true])
+        self.defaults = defaults
+        Preference.registerDefaults(in: defaults)
+        let configured = defaults.double(forKey: Preference.idleReleaseSeconds)
+        self.idleDelay = idleDelay ?? (configured > 0 ? configured : 300)
         _ = panel // build it now, so the first opening is as fast as the rest
         // The preview panel is built the first time it's used: most people
         // rarely open it, and it would cost memory for nothing.
-        KeyboardShortcuts.onKeyDown(for: .showHistory) { [weak self] in
-            self?.toggle()
+        if registersShortcut {
+            KeyboardShortcuts.onKeyDown(for: .showHistory) { [weak self] in
+                self?.toggle()
+            }
         }
+        // Counts from launch too: if the panel isn't used, it's freed later.
+        scheduleIdleRelease()
     }
 
     func toggle() {
-        panel.isVisible ? hide() : show()
+        isPanelVisible ? hide() : show()
     }
 
     func show() {
+        idleRelease?.cancel()
         model.reset()
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
@@ -57,12 +103,40 @@ final class PanelController {
 
     func hide() {
         hidePreview()
-        guard panel.isVisible else { return }
+        guard let panel = panelStorage, panel.isVisible else { return }
         panel.orderOut(nil)
+        scheduleIdleRelease()
+    }
+
+    // MARK: Saving memory when idle
+
+    /// A while after the panel closes, frees its UI, the preview and icon
+    /// caches, and unused heap. Opening it again rebuilds it before it's
+    /// shown, so it never appears half drawn.
+    private func scheduleIdleRelease() {
+        idleRelease?.cancel()
+        guard defaults.bool(forKey: Preference.saveMemoryWhenIdle) else { return }
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated { self?.releaseIfIdle() }
+        }
+        idleRelease = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + idleDelay, execute: work)
+    }
+
+    func releaseIfIdle() {
+        guard defaults.bool(forKey: Preference.saveMemoryWhenIdle), !isPanelVisible else { return }
+        panelStorage?.close()
+        panelStorage = nil
+        previewStorage?.close()
+        previewStorage = nil
+        Thumbnails.purge()
+        SourceApps.purge()
+        MemoryRelief.returnUnusedMemory()
     }
 
     private func togglePreview() {
         if model.isPreviewing { hidePreview(); return }
+        guard isPanelVisible else { return }
         guard let screen = panel.screen else { return }
         model.isPreviewing = true
         previewPanel.setFrame(PanelPlacement.previewFrame(
@@ -73,7 +147,7 @@ final class PanelController {
 
     private func hidePreview() {
         model.isPreviewing = false
-        previewPanel.orderOut(nil)
+        previewStorage?.orderOut(nil)
     }
 
     private func choose(_ item: ClipItem, plainText: Bool = false) {

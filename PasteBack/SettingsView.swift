@@ -151,6 +151,8 @@ private struct GeneralTab: View {
     let history: HistoryStore
 
     @AppStorage(Preference.pasteDirectly) private var pasteDirectly = true
+    @AppStorage(Preference.showInMenuBar) private var showInMenuBar = true
+    @AppStorage(Preference.saveMemoryWhenIdle) private var saveMemoryWhenIdle = true
     @AppStorage(HistoryStore.limitKey) private var limit = HistoryStore.defaultLimit
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
@@ -167,6 +169,23 @@ private struct GeneralTab: View {
                         "Paste directly",
                         detail: "Choosing an item pastes it into the app you're using. When off, it's only copied.",
                         symbol: "arrow.down.doc", color: .blue
+                    )
+                }
+            }
+
+            Section {
+                Toggle(isOn: $showInMenuBar) {
+                    SettingLabel(
+                        "Show in menu bar",
+                        detail: "When hidden, open PasteBack again from Applications to see Settings.",
+                        symbol: "menubar.rectangle", color: .blue
+                    )
+                }
+                Toggle(isOn: $saveMemoryWhenIdle) {
+                    SettingLabel(
+                        "Save memory when idle",
+                        detail: "Frees memory a few minutes after you last used PasteBack. The panel still opens instantly.",
+                        symbol: "memorychip", color: .teal
                     )
                 }
             }

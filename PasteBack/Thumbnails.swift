@@ -12,7 +12,9 @@ enum Thumbnails {
 
     /// Writes a small PNG preview of `png` and returns the full image's size.
     static func write(from png: Data, to url: URL) -> (width: Int, height: Int)? {
-        guard let source = CGImageSourceCreateWithData(png as CFData, nil),
+        // No caching: each image is decoded once here, and a cached copy
+        // would only take memory.
+        guard let source = CGImageSourceCreateWithData(png as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int,
               let height = properties[kCGImagePropertyPixelHeight] as? Int,
@@ -22,6 +24,7 @@ enum Thumbnails {
                   kCGImageSourceCreateThumbnailFromImageAlways: true,
                   kCGImageSourceCreateThumbnailWithTransform: true,
                   kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+                  kCGImageSourceShouldCacheImmediately: false,
               ] as CFDictionary),
               let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
         else { return nil }
@@ -48,6 +51,12 @@ enum Thumbnails {
         cache.countLimit = 60
         return cache
     }()
+
+    /// Drops cached previews and icons; they're reloaded when next needed.
+    static func purge() {
+        previews.removeAllObjects()
+        fileIcons.removeAllObjects()
+    }
 
     static func icon(forFile url: URL) -> NSImage {
         if let cached = fileIcons.object(forKey: url.path as NSString) { return cached }

@@ -68,6 +68,11 @@ extension View {
 enum SourceApps {
     private static var cache: [String: (name: String, icon: NSImage)?] = [:]
 
+    /// Drops cached app icons; they're looked up again when next needed.
+    static func purge() {
+        cache.removeAll()
+    }
+
     static func info(for bundleID: String?) -> (name: String, icon: NSImage)? {
         guard let bundleID else { return nil }
         if let cached = cache[bundleID] { return cached }
