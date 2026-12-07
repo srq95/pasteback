@@ -47,6 +47,18 @@ final class ClipboardWatcherTests {
         #expect(sources == ["com.example.Editor"])
     }
 
+    @Test func skipsCopiesFromExcludedApps() {
+        let watcher = ClipboardWatcher(
+            pasteboard: pasteboard,
+            frontmostAppID: { "com.example.PasswordManager" },
+            isExcluded: { $0 == "com.example.PasswordManager" }
+        ) { self.captured.append($0.content.testDescription) }
+        copy("secret")
+        watcher.poll()
+
+        #expect(captured.isEmpty)
+    }
+
     @Test func recordsNothingWhilePaused() {
         watcher.isPaused = true
         copy("private")

@@ -9,6 +9,7 @@ import SwiftUI
 /// tabs size to their labels and can't be made equal.
 struct SettingsView: View {
     let history: HistoryStore
+    let excluded: ExcludedApps
     @State private var tab = SettingsTab.general
 
     var body: some View {
@@ -29,7 +30,7 @@ struct SettingsView: View {
                 case .general: GeneralTab(history: history)
                 case .appearance: AppearanceTab()
                 case .shortcuts: ShortcutsTab()
-                case .privacy: PrivacyTab(history: history)
+                case .privacy: PrivacyTab(history: history, excluded: excluded)
                 case .about: AboutTab()
                 }
             }
@@ -221,6 +222,7 @@ private struct ShortcutsTab: View {
 
 private struct PrivacyTab: View {
     let history: HistoryStore
+    let excluded: ExcludedApps
 
     @State private var canPaste = AXIsProcessTrusted()
     @State private var confirmClear = false
@@ -239,6 +241,8 @@ private struct PrivacyTab: View {
                     SettingLabel("Paste for you", detail: "Accessibility access lets PasteBack press ⌘V in the app you're using.", symbol: "hand.raised", color: .orange)
                 }
             }
+
+            ExcludedAppsSection(excluded: excluded)
 
             Section("What's kept") {
                 InfoRow(symbol: "key.fill", color: .yellow, title: "Passwords aren't saved",
@@ -419,6 +423,119 @@ private struct AppearanceTile: View {
             .padding(10)
             .frame(width: 120)
             .surface(option, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        }
+    }
+}
+
+// MARK: - Excluded apps
+
+private struct ExcludedAppsSection: View {
+    let excluded: ExcludedApps
+
+    var body: some View {
+        Section {
+            if excluded.ids.isEmpty {
+                Text("No apps excluded. Copies from every app are recorded.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(excluded.ids, id: \.self) { id in
+                HStack(spacing: 10) {
+                    AppIcon(bundleID: id)
+                    Text(SourceApps.info(for: id)?.name ?? id)
+                    Spacer()
+                    Button {
+                        excluded.remove(id)
+                    } label: {
+                        Image(systemName: "minus.circle.fill")
+                            .font(.system(size: 15))
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Record copies from this app again")
+                    .accessibilityLabel("Stop excluding \(SourceApps.info(for: id)?.name ?? id)")
+                }
+            }
+
+            let suggestions = excluded.suggestions()
+            if !suggestions.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Suggested: password managers on this Mac")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    FlowingButtons(ids: suggestions) { excluded.add($0) }
+                }
+                .padding(.vertical, 2)
+            }
+
+            HStack {
+                Spacer()
+                Button {
+                    chooseApps()
+                } label: {
+                    Label("Add App…", systemImage: "plus")
+                }
+            }
+        } header: {
+            Text("Never record copies from")
+        } footer: {
+            Text("Useful for password managers, banking apps, or anything private.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func chooseApps() {
+        let openPanel = NSOpenPanel()
+        openPanel.title = "Choose apps to exclude"
+        openPanel.prompt = "Exclude"
+        openPanel.allowedContentTypes = [.application]
+        openPanel.allowsMultipleSelection = true
+        openPanel.directoryURL = URL(fileURLWithPath: "/Applications")
+        guard openPanel.runModal() == .OK else { return }
+        for url in openPanel.urls {
+            if let id = Bundle(url: url)?.bundleIdentifier { excluded.add(id) }
+        }
+    }
+}
+
+private struct AppIcon: View {
+    let bundleID: String
+
+    var body: some View {
+        Group {
+            if let icon = SourceApps.info(for: bundleID)?.icon {
+                Image(nsImage: icon).resizable().interpolation(.high)
+            } else {
+                Image(systemName: "app.dashed").foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: 22, height: 22)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Suggestion chips: app icon and name, click to exclude.
+private struct FlowingButtons: View {
+    let ids: [String]
+    let add: (String) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(ids, id: \.self) { id in
+                Button {
+                    add(id)
+                } label: {
+                    HStack(spacing: 6) {
+                        AppIcon(bundleID: id).frame(width: 16, height: 16)
+                        Text(SourceApps.info(for: id)?.name ?? id).font(.system(size: 12))
+                        Image(systemName: "plus").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(.primary.opacity(0.06)))
+                    .overlay(Capsule().strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 }

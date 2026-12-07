@@ -40,6 +40,7 @@ final class ClipboardWatcher {
     @ObservationIgnored private let pasteboard: NSPasteboard
     @ObservationIgnored private let maxImagePixels: Int
     @ObservationIgnored private let frontmostAppID: () -> String?
+    @ObservationIgnored private let isExcluded: (String?) -> Bool
     @ObservationIgnored private let onCopy: (Copy) -> Void
     @ObservationIgnored private var lastChangeCount: Int
     @ObservationIgnored private var retryingChangeCount: Int?
@@ -57,8 +58,10 @@ final class ClipboardWatcher {
         pasteboard: NSPasteboard = .general,
         maxImagePixels: Int = ClipContent.maxImagePixels,
         frontmostAppID: @escaping () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier },
+        isExcluded: @escaping (String?) -> Bool = { _ in false },
         onCopy: @escaping (Copy) -> Void
     ) {
+        self.isExcluded = isExcluded
         self.pasteboard = pasteboard
         self.maxImagePixels = maxImagePixels
         self.frontmostAppID = frontmostAppID
@@ -104,6 +107,12 @@ final class ClipboardWatcher {
             retryingChangeCount = changeCount
             emptyRetries = 0
         }
+        let sourceAppID = frontmostAppID()
+        guard !isExcluded(sourceAppID) else {
+            lastChangeCount = changeCount
+            logger.info("Skipped a copy from an excluded app")
+            return
+        }
         guard types.isDisjoint(with: Self.ignoredTypes) else {
             lastChangeCount = changeCount
             logger.info("Skipped a copy marked as secret or temporary")
@@ -127,6 +136,6 @@ final class ClipboardWatcher {
         }
 
         logger.info("New copy")
-        onCopy(Copy(content: content, sourceAppID: frontmostAppID()))
+        onCopy(Copy(content: content, sourceAppID: sourceAppID))
     }
 }

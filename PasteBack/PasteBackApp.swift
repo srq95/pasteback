@@ -6,6 +6,7 @@ import SwiftUI
 struct PasteBackApp: App {
     @State private var history: HistoryStore
     private let watcher: ClipboardWatcher
+    private let excluded: ExcludedApps
     private let panel: PanelController
 
     init() {
@@ -14,9 +15,13 @@ struct PasteBackApp: App {
             container: Self.makeContainer(),
             limit: UserDefaults.standard.integer(forKey: HistoryStore.limitKey)
         )
-        let watcher = ClipboardWatcher { history.add($0.content, sourceAppID: $0.sourceAppID) }
+        let excluded = ExcludedApps()
+        let watcher = ClipboardWatcher(isExcluded: { excluded.contains($0) }) {
+            history.add($0.content, sourceAppID: $0.sourceAppID)
+        }
         watcher.start()
         _history = State(initialValue: history)
+        self.excluded = excluded
         self.watcher = watcher
         self.panel = PanelController(history: history, watcher: watcher)
     }
@@ -33,7 +38,7 @@ struct PasteBackApp: App {
         .menuBarExtraStyle(.window)
 
         Settings {
-            SettingsView(history: history)
+            SettingsView(history: history, excluded: excluded)
         }
     }
 
