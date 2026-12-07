@@ -4,7 +4,7 @@ A clipboard history for macOS that works like Windows' **Win+V**. Press
 **Ctrl+Cmd+V** to open a list of recent copies at the mouse cursor, then pick
 one to paste it into the app you're using.
 
-> **Status:** working. Steps 1–5 and part A of [the plan](docs/plan.md) are done.
+> **Status:** first release, v0.1.0. See [the plan](docs/plan.md) for what's next.
 
 ## Features
 
@@ -24,6 +24,24 @@ one to paste it into the app you're using.
   automatically on shutdown, on quit, or after a day, week or month
 - Light: under 30 MB of memory and no CPU while idle
 
+## Install
+
+1. Download **PasteBack.dmg** from the
+   [latest release](https://github.com/srq95/pasteback/releases/latest).
+2. Open it and drag **PasteBack** into **Applications**.
+3. Open PasteBack. Because it's free and not notarized by Apple (that needs
+   a paid developer account), macOS blocks it the first time:
+   - Open **System Settings → Privacy & Security**, scroll down, and click
+     **Open Anyway** next to the message about PasteBack.
+   - Or skip the warning with one command in Terminal:
+     ```sh
+     xattr -dr com.apple.quarantine /Applications/PasteBack.app
+     ```
+4. When you first paste, allow **Accessibility** access so PasteBack can
+   press ⌘V for you. You only need to do this once; it stays after updates.
+
+Press **⌃⌘V** to open your clipboard history.
+
 ## Requirements
 
 - macOS 14 or later
@@ -38,6 +56,7 @@ cp Config/Local.xcconfig.example Config/Local.xcconfig   # then set your team ID
 xcodegen generate
 open PasteBack.xcodeproj                                 # or build from the terminal:
 xcodebuild -scheme PasteBack -destination 'platform=macOS' -derivedDataPath build.noindex test
+scripts/make-dmg.sh                                      # builds dist/PasteBack-<version>.dmg
 ```
 
 The Xcode project is generated from `project.yml` and isn't committed.
