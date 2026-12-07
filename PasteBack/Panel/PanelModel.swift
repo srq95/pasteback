@@ -5,6 +5,25 @@ import Observation
 @MainActor
 @Observable
 final class PanelModel {
+    enum EscapeResult { case clearedSearch, close }
+
+    /// The search text. Typing starts again from the first match.
+    var query = "" {
+        didSet {
+            guard query != oldValue else { return }
+            setSelection(0)
+            anchor = 0
+            scrollTarget = 0
+        }
+    }
+
+    /// Esc first clears the search, then closes the panel.
+    func escape() -> EscapeResult {
+        guard !query.isEmpty else { return .close }
+        query = ""
+        return .clearedSearch
+    }
+
     /// The highlighted item, or nil when the mouse is over empty space.
     private(set) var selection: Int? = 0
     /// Set only by the arrow keys: the list scrolls to keep this item visible.
@@ -22,6 +41,7 @@ final class PanelModel {
     @ObservationIgnored private var lastMouse: NSPoint?
 
     func reset(now: Date = .now) {
+        query = ""
         setSelection(0)
         scrollTarget = nil
         anchor = 0

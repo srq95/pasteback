@@ -190,11 +190,13 @@ private struct ShortcutsTab: View {
     private let panelKeys: [(caps: [String], action: String)] = [
         (["↩"], "Paste"),
         (["⇧", "↩"], "Paste as plain text"),
-        (["1", "–", "9"], "Paste that item instantly"),
+        (["⌘", "1–9"], "Paste that item instantly"),
         (["↑", "↓"], "Move the highlight"),
-        (["P"], "Pin or unpin"),
-        (["⌫"], "Delete the item"),
-        (["esc"], "Close"),
+        (["⌘", "P"], "Pin or unpin"),
+        (["⌘", "⌫"], "Delete the item"),
+        (["⌘", "Y"], "Preview in full"),
+        (["esc"], "Clear the search, then close"),
+        (["A–Z"], "Just type to search"),
     ]
 
     var body: some View {
@@ -209,7 +211,7 @@ private struct ShortcutsTab: View {
                     HStack {
                         Text(key.action)
                         Spacer()
-                        KeyCaps(caps: key.caps.filter { $0 != "–" }, size: 11)
+                        KeyCaps(caps: key.caps, size: 11)
                     }
                 }
             }

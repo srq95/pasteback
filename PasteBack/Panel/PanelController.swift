@@ -69,24 +69,33 @@ final class PanelController {
 
     private func delete(_ item: ClipItem) {
         history.delete(item)
-        model.keepInRange(count: history.items.count)
+        model.keepInRange(count: visibleItems.count)
+    }
+
+    /// The items shown: all of them, or the ones matching the search.
+    private var visibleItems: [ClipItem] {
+        SearchMatch.filter(history.items, query: model.query)
     }
 
     private var selectedItem: ClipItem? {
-        model.selection.flatMap { history.items.indices.contains($0) ? history.items[$0] : nil }
+        let items = visibleItems
+        return model.selection.flatMap { items.indices.contains($0) ? items[$0] : nil }
     }
 
     private func handle(_ key: HistoryPanel.Key) {
+        let count = visibleItems.count
         switch key {
-        case .up: model.move(by: -1, count: history.items.count)
-        case .down: model.move(by: 1, count: history.items.count)
-        case .dismiss: hide()
+        case .up: model.move(by: -1, count: count)
+        case .down: model.move(by: 1, count: count)
+        case .dismiss: if model.escape() == .close { hide() }
         case .choose: selectedItem.map { choose($0) }
         case .choosePlain: selectedItem.map { choose($0, plainText: true) }
         case .delete: selectedItem.map(delete)
         case .togglePin: selectedItem.map(history.togglePin)
+        case .preview: break
         case .quick(let index):
-            if history.items.indices.contains(index) { choose(history.items[index]) }
+            let items = visibleItems
+            if items.indices.contains(index) { choose(items[index]) }
         }
     }
 

@@ -4,7 +4,7 @@ import AppKit
 /// so the app you were using stays frontmost and can receive the paste.
 final class HistoryPanel: NSPanel {
     enum Key: Equatable, Sendable {
-        case up, down, choose, choosePlain, dismiss, delete, togglePin
+        case up, down, choose, choosePlain, dismiss, delete, togglePin, preview
         /// 1–9: paste the item at this position (0-based) straight away.
         case quick(Int)
     }
@@ -53,6 +53,25 @@ final class HistoryPanel: NSPanel {
         super.sendEvent(event)
     }
 
+    /// PasteBack has no Edit menu (it lives in the menu bar), so the standard
+    /// editing shortcuts are wired up here for the search field.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        let action: Selector? = switch (modifiers, event.charactersIgnoringModifiers?.lowercased()) {
+        case (.command, "x"): #selector(NSText.cut(_:))
+        case (.command, "c"): #selector(NSText.copy(_:))
+        case (.command, "v"): #selector(NSText.paste(_:))
+        case (.command, "a"): #selector(NSText.selectAll(_:))
+        case (.command, "z"): Selector(("undo:"))
+        case ([.command, .shift], "z"): Selector(("redo:"))
+        default: nil
+        }
+        if let action, NSApp.sendAction(action, to: nil, from: self) { return true }
+        return super.performKeyEquivalent(with: event)
+    }
+
+    /// Keys the panel handles itself. Everything else (letters, digits,
+    /// Delete, ⌘A…) goes to the search field.
     private static func key(for event: NSEvent) -> Key? {
         let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
         switch event.keyCode {
@@ -60,13 +79,18 @@ final class HistoryPanel: NSPanel {
         case 125: return .down                                          // ↓
         case 36, 76: return modifiers == .shift ? .choosePlain : .choose // Return, keypad Enter
         case 53: return .dismiss                                        // Esc
-        case 51, 117: return modifiers.isEmpty ? .delete : nil          // Delete, Forward Delete
         default: break
         }
+        guard modifiers == .command else { return nil }
+        if event.keyCode == 51 || event.keyCode == 117 { return .delete } // ⌘⌫
         // Letters and digits by what they type, so they work on any layout.
-        guard modifiers.isEmpty, let typed = event.charactersIgnoringModifiers?.lowercased() else { return nil }
-        if typed == "p" { return .togglePin }
-        if let digit = Int(typed), (1...9).contains(digit) { return .quick(digit - 1) }
-        return nil
+        switch event.charactersIgnoringModifiers?.lowercased() {
+        case "p": return .togglePin
+        case "y": return .preview
+        case let typed?:
+            if let digit = Int(typed), (1...9).contains(digit) { return .quick(digit - 1) }
+            return nil
+        case nil: return nil
+        }
     }
 }

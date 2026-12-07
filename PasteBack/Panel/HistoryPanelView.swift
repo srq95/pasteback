@@ -11,20 +11,24 @@ struct HistoryPanelView: View {
     }
 
     let history: HistoryStore
-    let model: PanelModel
+    @Bindable var model: PanelModel
     let actions: Actions
+    @FocusState private var searchFocused: Bool
 
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.default
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isShown = false
 
     var body: some View {
+        let items = SearchMatch.filter(history.items, query: model.query)
         VStack(spacing: 0) {
             header
             if history.items.isEmpty {
                 emptyState
+            } else if items.isEmpty {
+                noMatches
             } else {
-                list
+                list(items)
             }
             footer
         }
@@ -35,6 +39,7 @@ struct HistoryPanelView: View {
         .scaleEffect(isShown || reduceMotion ? 1 : 0.97, anchor: .topLeading)
         .opacity(isShown || reduceMotion ? 1 : 0)
         .onAppear {
+            searchFocused = true
             withAnimation(.spring(duration: 0.16, bounce: 0.15)) { isShown = true }
         }
         .ignoresSafeArea()
@@ -44,12 +49,25 @@ struct HistoryPanelView: View {
 
     // MARK: - Parts
 
+    /// The search field, always ready: just start typing.
     private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text("Clipboard")
-                .font(.system(size: 15, weight: .semibold))
-            Spacer()
-            if !history.items.isEmpty {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(.secondary)
+            TextField("Search clipboard", text: $model.query)
+                .textFieldStyle(.plain)
+                .font(.system(size: 15))
+                .focused($searchFocused)
+            if !model.query.isEmpty {
+                Button {
+                    model.query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                }
+                .buttonStyle(.plain)
+                .help("Clear search (esc)")
+            } else if !history.items.isEmpty {
                 Text(history.items.count == 1 ? "1 item" : "\(history.items.count) items")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
@@ -57,8 +75,25 @@ struct HistoryPanelView: View {
             }
         }
         .padding(.horizontal, 18)
-        .padding(.top, 16)
-        .padding(.bottom, 10)
+        .padding(.top, 15)
+        .padding(.bottom, 11)
+    }
+
+    private var noMatches: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 26, weight: .light))
+                .foregroundStyle(.tertiary)
+            Text("No matches for “\(model.query)”")
+                .font(.system(size: 13, weight: .semibold))
+                .lineLimit(1)
+            Text("Search looks at text, file names and the app it came from.")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .padding(.horizontal, 40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var emptyState: some View {
@@ -77,11 +112,11 @@ struct HistoryPanelView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var list: some View {
+    private func list(_ items: [ClipItem]) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(Array(history.items.enumerated()), id: \.element.id) { index, item in
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         HistoryRow(
                             item: item,
                             history: history,
@@ -115,11 +150,11 @@ struct HistoryPanelView: View {
     private var footer: some View {
         HStack(spacing: 12) {
             KeyHint(keys: "↩", label: "Paste")
-            KeyHint(keys: "⇧↩", label: "Plain text")
-            KeyHint(keys: "P", label: "Pin")
-            KeyHint(keys: "⌫", label: "Delete")
+            KeyHint(keys: "⇧↩", label: "Plain")
+            KeyHint(keys: "⌘P", label: "Pin")
+            KeyHint(keys: "⌘⌫", label: "Delete")
             Spacer(minLength: 0)
-            KeyHint(keys: "esc", label: "")
+            KeyHint(keys: "⌘Y", label: "Preview")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 11)
@@ -268,20 +303,21 @@ private struct HistoryRow: View {
             HStack(spacing: 2) {
                 RowButton(
                     symbol: item.isPinned ? "pin.slash.fill" : "pin.fill",
-                    help: item.isPinned ? "Unpin (P)" : "Pin (P)"
+                    help: item.isPinned ? "Unpin (⌘P)" : "Pin (⌘P)"
                 ) { actions.togglePin(item) }
-                RowButton(symbol: "trash", help: "Delete (⌫)") { actions.delete(item) }
+                RowButton(symbol: "trash", help: "Delete (⌘⌫)") { actions.delete(item) }
             }
             .transition(.opacity)
         } else {
             VStack(alignment: .trailing, spacing: 6) {
                 if position < 9 {
-                    Text("\(position + 1)")
+                    Text("⌘\(position + 1)")
                         .font(.system(size: 10, weight: .semibold, design: .rounded))
                         .foregroundStyle(.tertiary)
+                        .padding(.horizontal, 3)
                         .frame(minWidth: 16, minHeight: 16)
                         .background(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(.tertiary.opacity(0.6), lineWidth: 0.5))
-                        .help("Press \(position + 1) to paste")
+                        .help("Press ⌘\(position + 1) to paste")
                 }
                 if item.isPinned {
                     Image(systemName: "pin.fill")

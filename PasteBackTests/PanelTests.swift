@@ -192,47 +192,39 @@ struct HistoryPanelKeyTests {
         #expect(received == [expected])
     }
 
+    /// With search, plain letters, digits and Delete belong to the search
+    /// field; the panel's own actions use ⌘.
     @Test(arguments: [
-        // (key code, characters, holding Shift, expected)
-        (UInt16(36), "\r", true, HistoryPanel.Key.choosePlain),
-        (UInt16(18), "1", false, HistoryPanel.Key.quick(0)),
-        (UInt16(25), "9", false, HistoryPanel.Key.quick(8)),
-        (UInt16(51), "", false, HistoryPanel.Key.delete),
-        (UInt16(117), "", false, HistoryPanel.Key.delete),
-        (UInt16(35), "p", false, HistoryPanel.Key.togglePin),
+        // (key code, characters, modifiers, expected)
+        (UInt16(36), "\r", Mods.shift, HistoryPanel.Key.choosePlain),
+        (UInt16(18), "1", Mods.command, HistoryPanel.Key.quick(0)),
+        (UInt16(25), "9", Mods.command, HistoryPanel.Key.quick(8)),
+        (UInt16(51), "", Mods.command, HistoryPanel.Key.delete),
+        (UInt16(35), "p", Mods.command, HistoryPanel.Key.togglePin),
+        (UInt16(16), "y", Mods.command, HistoryPanel.Key.preview),
     ])
-    func moreKeys(keyCode: UInt16, characters: String, shift: Bool, expected: HistoryPanel.Key) throws {
-        let modifiers: NSEvent.ModifierFlags = shift ? .shift : []
+    func commandKeys(keyCode: UInt16, characters: String, modifiers: Mods, expected: HistoryPanel.Key) throws {
+        #expect(try keys(for: keyCode, characters, modifiers.flags) == [expected])
+    }
+
+    @Test(arguments: [
+        (UInt16(18), "1"), (UInt16(35), "p"), (UInt16(51), ""), (UInt16(49), " "),
+    ])
+    func typingGoesToTheSearchField(keyCode: UInt16, characters: String) throws {
+        #expect(try keys(for: keyCode, characters, []).isEmpty)
+    }
+
+    private func keys(for keyCode: UInt16, _ characters: String, _ modifiers: NSEvent.ModifierFlags) throws -> [HistoryPanel.Key] {
         let panel = HistoryPanel(contentView: NSView())
         var received: [HistoryPanel.Key] = []
         panel.onKey = { received.append($0) }
-
         let event = try #require(NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
             windowNumber: panel.windowNumber, context: nil, characters: characters,
             charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode
         ))
         panel.sendEvent(event)
-
-        #expect(received == [expected])
-    }
-
-    /// Cmd+1 or Cmd+P belong to the system or other shortcuts, not to quick paste or pin.
-    @Test func commandKeyCombinationsAreLeftAlone() throws {
-        let panel = HistoryPanel(contentView: NSView())
-        var received: [HistoryPanel.Key] = []
-        panel.onKey = { received.append($0) }
-
-        for (code, chars) in [(UInt16(18), "1"), (UInt16(35), "p")] {
-            let event = try #require(NSEvent.keyEvent(
-                with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
-                windowNumber: panel.windowNumber, context: nil, characters: chars,
-                charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code
-            ))
-            panel.sendEvent(event)
-        }
-
-        #expect(received.isEmpty)
+        return received
     }
 
     @Test func hasNoTitleBarToOffsetTheMouse() {
@@ -241,5 +233,61 @@ struct HistoryPanelKeyTests {
         #expect(!panel.styleMask.contains(.titled))
         #expect(panel.styleMask.contains(.nonactivatingPanel))
         #expect(panel.canBecomeKey)
+    }
+}
+
+/// Sendable stand-in for modifier flags in test arguments.
+enum Mods: Sendable {
+    case none, shift, command
+    var flags: NSEvent.ModifierFlags {
+        switch self {
+        case .none: []
+        case .shift: .shift
+        case .command: .command
+        }
+    }
+}
+
+@MainActor
+struct PanelSearchTests {
+    let model = PanelModel()
+
+    @Test func typingResetsTheHighlightToTheFirstMatch() {
+        model.move(by: 3, count: 5)
+        model.query = "a"
+
+        #expect(model.selection == 0)
+    }
+
+    @Test func escapeClearsTheSearchFirst() {
+        model.query = "abc"
+
+        #expect(model.escape() == .clearedSearch)
+        #expect(model.query.isEmpty)
+        #expect(model.escape() == .close)
+    }
+
+    @Test func resetClearsTheSearch() {
+        model.query = "abc"
+        model.reset()
+
+        #expect(model.query.isEmpty)
+    }
+}
+
+struct SearchMatchTests {
+    @Test func emptySearchMatchesEverything() {
+        #expect(SearchMatch.matches(query: "", in: ["anything"]))
+    }
+
+    @Test func ignoresCaseAndAccents() {
+        #expect(SearchMatch.matches(query: "cafe", in: ["Café Menu"]))
+        #expect(SearchMatch.matches(query: "MENU", in: ["Café Menu"]))
+    }
+
+    /// Every word must appear, in any order and any field.
+    @Test func everyWordMustMatchSomewhere() {
+        #expect(SearchMatch.matches(query: "safari link", in: ["https://link.example", "Safari"]))
+        #expect(!SearchMatch.matches(query: "safari invoice", in: ["https://link.example", "Safari"]))
     }
 }
