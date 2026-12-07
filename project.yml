@@ -13,12 +13,15 @@ packages:
   KeyboardShortcuts:
     url: https://github.com/sindresorhus/KeyboardShortcuts
     from: "2.0.0"
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: "2.6.0"
 
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "2"   # must go up with every release: Sparkle compares it
 
 targets:
   PasteBack:
@@ -27,6 +30,7 @@ targets:
     sources: [PasteBack]
     dependencies:
       - package: KeyboardShortcuts
+      - package: Sparkle
     info:
       path: PasteBack/Info.plist
       properties:
@@ -36,10 +40,16 @@ targets:
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         LSUIElement: true
         NSHumanReadableCopyright: "© 2026 Shariq Shahid. MIT License."
+        # Automatic updates (Sparkle). The feed is uploaded with each release.
+        SUFeedURL: https://github.com/srq95/pasteback/releases/latest/download/appcast.xml
+        SUPublicEDKey: pyG7hMpWvG7wiPUi4snW/+dOxkt70KOo4ATSl6Al0+8=
+        SUEnableAutomaticChecks: true
+        SUScheduledCheckInterval: 86400
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.srq95.pasteback
         ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_ENTITLEMENTS: PasteBack/PasteBack.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
   PasteBackTests:

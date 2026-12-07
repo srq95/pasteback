@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Release builds are signed with a self-made certificate, which has no
+	     Apple team ID. The hardened runtime only loads frameworks from the
+	     same team, so without this it refuses PasteBack's own bundled Sparkle
+	     framework and the app quits at launch. -->
+	<key>com.apple.security.cs.disable-library-validation</key>
+	<true/>
+</dict>
+</plist>

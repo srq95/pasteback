@@ -55,6 +55,19 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 /// Opening PasteBack again (from Applications or Spotlight) shows Settings:
 /// the way back in when the menu bar icon is hidden.
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var terminationSignal: DispatchSourceSignal?
+
+    /// A plain `kill` (or a script stopping PasteBack) would end it at once,
+    /// skipping the normal quit: "Forget when PasteBack quits" wouldn't run
+    /// and a downloaded update wouldn't install. Treat it as a normal Quit.
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        signal(SIGTERM, SIG_IGN)
+        let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        source.setEventHandler { NSApplication.shared.terminate(nil) }
+        source.resume()
+        terminationSignal = source
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         MainActor.assumeIsolated { SettingsWindowController.shared?.show() }
         return false

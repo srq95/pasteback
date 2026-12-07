@@ -10,6 +10,7 @@ struct MenuBarView: View {
     let onShowPanel: () -> Void
     let onCopy: (ClipItem) -> Void
     var onOpenSettings: () -> Void = {}
+    var onCheckForUpdates: () -> Void = {}
 
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.default
     @Environment(\.dismiss) private var dismiss
@@ -184,6 +185,11 @@ struct MenuBarView: View {
                 history.clear()
             }
             .help("Clear History (keeps pinned items)")
+            FooterButton(title: "Updates", symbol: "arrow.down.circle") {
+                dismiss()
+                onCheckForUpdates()
+            }
+            .help("Check for Updates…")
             FooterButton(title: "Quit", symbol: "power") {
                 NSApplication.shared.terminate(nil)
             }

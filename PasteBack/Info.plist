@@ -26,5 +26,13 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Shariq Shahid. MIT License.</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/srq95/pasteback/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>pyG7hMpWvG7wiPUi4snW/+dOxkt70KOo4ATSl6Al0+8=</string>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
 </dict>
 </plist>

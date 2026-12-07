@@ -12,7 +12,8 @@ AppKit, macOS 14+). Plan and decisions: `docs/plan.md`. Users read `README.md`.
   `Forget.swift` (auto-forget on quit / shutdown / age), `MenuBarIcon` (drawn
   in code), `Paster` (sends ⌘V; needs Accessibility), `SettingsWindow`
   (Settings window, freed when closed; relaunching opens it),
-  `MemoryRelief`. "Save memory when idle" frees the panel 5 minutes after
+  `MemoryRelief`, `Updates` (Sparkle; feed override `updateFeedURL` for
+  testing). "Save memory when idle" frees the panel 5 minutes after
   last use (`defaults write io.github.srq95.pasteback idleReleaseSeconds`
   shortens that for testing).
 - `PasteBackTests/`: Swift Testing. Write a failing test first, then the fix.
@@ -37,13 +38,18 @@ To try a change, build Release and install it to `/Applications/PasteBack.app`
 
 ## Releasing
 
-1. Bump `MARKETING_VERSION` (and `CURRENT_PROJECT_VERSION`) in `project.yml`.
-2. `scripts/make-dmg.sh` → `dist/PasteBack-X.Y.Z.dmg` and `dist/PasteBack.dmg`,
-   universal, signed with the self-made "PasteBack Release" certificate from
-   the login keychain (keeps the developer's email out of the signature and
-   keeps users' Accessibility permission across updates). Not notarized.
+1. Bump `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`.
+   The build number must go up every release: Sparkle compares it.
+2. `scripts/make-dmg.sh` → `dist/PasteBack-X.Y.Z.dmg`, `dist/PasteBack.dmg`
+   and `dist/appcast.xml`. Universal, every part signed with the self-made
+   "PasteBack Release" certificate (no email in the signature; users keep
+   their Accessibility permission across updates). Not notarized, so the app
+   carries `disable-library-validation`, or it couldn't load Sparkle. The
+   update is signed with the Sparkle key in the login keychain (account
+   "pasteback"); losing it means no more automatic updates for existing users.
 3. Merge the version bump through a PR, then
-   `gh release create vX.Y.Z dist/PasteBack-X.Y.Z.dmg dist/PasteBack.dmg`.
+   `gh release create vX.Y.Z dist/PasteBack-X.Y.Z.dmg dist/PasteBack.dmg dist/appcast.xml`.
+   Apps fetch `releases/latest/download/appcast.xml` once a day.
    The website and README link to `releases/latest/download/PasteBack.dmg`,
    so they need no edits.
 4. Update `Casks/pasteback.rb` (version, sha256) in
@@ -58,6 +64,9 @@ To try a change, build Release and install it to `/Applications/PasteBack.app`
 - Never put real clipboard contents, the desktop, or personal data in
   screenshots or logs.
 
-## Next
+## Testing an update
 
-Sparkle automatic updates (plan step C3).
+`VERSION=0.2.1 BUILD=3 DOWNLOAD_BASE=http://127.0.0.1:8766 scripts/make-dmg.sh`,
+serve `dist/` on that port, `defaults write io.github.srq95.pasteback
+updateFeedURL http://127.0.0.1:8766/appcast.xml`, then Check for Updates.
+Afterwards delete that setting and reinstall the real version.
