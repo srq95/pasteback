@@ -28,8 +28,9 @@ final class PanelController {
         self.history = history
         self.watcher = watcher
         UserDefaults.standard.register(defaults: [Preference.pasteDirectly: true])
-        _ = panel // build them now, so the first opening is as fast as the rest
-        _ = previewPanel
+        _ = panel // build it now, so the first opening is as fast as the rest
+        // The preview panel is built the first time it's used: most people
+        // rarely open it, and it would cost memory for nothing.
         KeyboardShortcuts.onKeyDown(for: .showHistory) { [weak self] in
             self?.toggle()
         }
