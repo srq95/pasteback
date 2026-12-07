@@ -4,23 +4,98 @@ import ServiceManagement
 import SwiftUI
 
 /// PasteBack's Settings window: one tab per topic.
+///
+/// The tab bar is drawn here rather than with the system's, because system
+/// tabs size to their labels and can't be made equal.
 struct SettingsView: View {
     let history: HistoryStore
+    @State private var tab = SettingsTab.general
 
     var body: some View {
-        TabView {
-            GeneralTab(history: history)
-                .tabItem { Label("General", systemImage: "gearshape") }
-            AppearanceTab()
-                .tabItem { Label("Appearance", systemImage: "paintpalette") }
-            ShortcutsTab()
-                .tabItem { Label("Shortcuts", systemImage: "keyboard") }
-            PrivacyTab(history: history)
-                .tabItem { Label("Privacy", systemImage: "hand.raised") }
-            AboutTab()
-                .tabItem { Label("About", systemImage: "info.circle") }
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                ForEach(SettingsTab.allCases) { item in
+                    SettingsTabButton(tab: item, isSelected: tab == item) { tab = item }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 10)
+            .padding(.bottom, 10)
+
+            Divider()
+
+            Group {
+                switch tab {
+                case .general: GeneralTab(history: history)
+                case .appearance: AppearanceTab()
+                case .shortcuts: ShortcutsTab()
+                case .privacy: PrivacyTab(history: history)
+                case .about: AboutTab()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .top)
         }
         .frame(width: 540)
+        .navigationTitle(tab.title)
+    }
+}
+
+enum SettingsTab: String, CaseIterable, Identifiable {
+    case general, appearance, shortcuts, privacy, about
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .appearance: "Appearance"
+        case .shortcuts: "Shortcuts"
+        case .privacy: "Privacy"
+        case .about: "About"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .general: "gearshape"
+        case .appearance: "paintpalette"
+        case .shortcuts: "keyboard"
+        case .privacy: "hand.raised"
+        case .about: "info.circle"
+        }
+    }
+}
+
+/// One tab: icon over label, all the same width.
+private struct SettingsTabButton: View {
+    let tab: SettingsTab
+    let isSelected: Bool
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: isSelected ? tab.symbol + ".fill" : tab.symbol)
+                    .font(.system(size: 17, weight: .regular))
+                    .frame(height: 22)
+                Text(tab.title)
+                    .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
+            }
+            .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(isSelected ? AnyShapeStyle(Color.accentColor.opacity(0.13))
+                                     : AnyShapeStyle(.primary.opacity(isHovered ? 0.06 : 0)))
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .accessibilityLabel(tab.title)
+        .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
     }
 }
 
