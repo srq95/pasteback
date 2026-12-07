@@ -1,34 +1,71 @@
 import AppKit
 import Observation
 
-/// Which history item is highlighted in the panel.
+/// Which history item is highlighted in the panel, and when it was opened.
 @MainActor
 @Observable
 final class PanelModel {
-    var selection = 0
+    /// The highlighted item, or nil when the mouse is over empty space.
+    private(set) var selection: Int? = 0
+    /// Set only by the arrow keys: the list scrolls to keep this item visible.
+    /// Hovering never scrolls, or the list would move under the mouse.
+    private(set) var scrollTarget: Int?
     /// Goes up each time the panel opens. The view uses it as its identity, so
     /// every opening starts fresh: scrolled to the top, no leftover hover.
     private(set) var openCount = 0
+    /// Timestamps ("5 min ago") are worked out once, relative to this, instead
+    /// of updating every second while the panel is open.
+    private(set) var openedAt = Date.now
 
+    /// Where the arrow keys continue from when nothing is highlighted.
+    @ObservationIgnored private var anchor = 0
     @ObservationIgnored private var lastMouse: NSPoint?
 
-    func reset() {
-        selection = 0
+    func reset(now: Date = .now) {
+        setSelection(0)
+        scrollTarget = nil
+        anchor = 0
         lastMouse = nil
+        openedAt = now
         openCount += 1
     }
 
     func move(by delta: Int, count: Int) {
-        selection = min(max(selection + delta, 0), max(count - 1, 0))
+        guard count > 0 else {
+            setSelection(nil)
+            return
+        }
+        let index = min(max((selection ?? anchor) + delta, 0), count - 1)
+        setSelection(index)
+        anchor = index
+        scrollTarget = index
     }
 
-    /// The mouse is over the item at `index`. Selects it only if the mouse
-    /// itself moved: when the list scrolls under a still mouse (because of the
-    /// arrow keys), the keyboard selection wins.
+    /// The mouse is over the item at `index`.
     func hover(index: Int, mouse: NSPoint) {
+        guard mouseMoved(to: mouse) else { return }
+        setSelection(index)
+        anchor = index
+    }
+
+    /// The mouse left the item at `index`, into empty space, another item, or
+    /// out of the panel.
+    func hoverEnded(index: Int, mouse: NSPoint) {
+        guard mouseMoved(to: mouse), selection == index else { return }
+        setSelection(nil)
+    }
+
+    /// Hover changes are ignored when the mouse didn't move: then it's the list
+    /// that scrolled under it (because of the arrow keys), and the keyboard wins.
+    private func mouseMoved(to mouse: NSPoint) -> Bool {
         defer { lastMouse = mouse }
-        guard mouse != lastMouse else { return }
-        selection = index
+        return mouse != lastMouse
+    }
+
+    /// Only assigns on a real change, so hovering within one item doesn't
+    /// redraw the list on every mouse movement.
+    private func setSelection(_ value: Int?) {
+        if selection != value { selection = value }
     }
 }
 

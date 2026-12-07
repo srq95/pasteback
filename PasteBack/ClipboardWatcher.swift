@@ -55,6 +55,14 @@ final class ClipboardWatcher {
         timer = nil
     }
 
+    /// Puts text on the clipboard without recording it as a new copy, so a
+    /// history item keeps its place in the list.
+    func write(_ text: String) {
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+        lastChangeCount = pasteboard.changeCount
+    }
+
     /// Checks once for a new copy.
     func poll() {
         let changeCount = pasteboard.changeCount

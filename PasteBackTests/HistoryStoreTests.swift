@@ -59,15 +59,6 @@ struct HistoryStoreTests {
         #expect(pasteboard.string(forType: .string) == nil)
     }
 
-    @Test func copyPutsTheItemBackOnTheClipboard() throws {
-        let pasteboard = NSPasteboard.withUniqueName()
-        store.add("hello")
-
-        store.copy(try #require(store.items.first), to: pasteboard)
-
-        #expect(pasteboard.string(forType: .string) == "hello")
-    }
-
     @Test func clearLeavesNoTraceOfTheTextOnDisk() throws {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("PasteBackTests-\(UUID().uuidString)")

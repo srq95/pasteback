@@ -14,7 +14,7 @@ struct PasteBackApp: App {
         watcher.start()
         _history = State(initialValue: history)
         self.watcher = watcher
-        self.panel = PanelController(history: history)
+        self.panel = PanelController(history: history, watcher: watcher)
     }
 
     var body: some Scene {
@@ -27,7 +27,7 @@ struct PasteBackApp: App {
                 Text("Nothing copied yet")
             } else {
                 ForEach(history.items) { item in
-                    Button(item.text.menuPreview) { history.copy(item) }
+                    Button(item.text.menuPreview) { watcher.write(item.text) }
                 }
                 Divider()
                 Button("Clear History") { history.clear() }

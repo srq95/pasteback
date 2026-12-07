@@ -68,7 +68,16 @@ struct PanelSelectionTests {
         let model = PanelModel()
         model.move(by: 1, count: 0)
 
-        #expect(model.selection == 0)
+        #expect(model.selection == nil)
+    }
+
+    @Test func onlyKeyboardMovesAskTheListToScroll() {
+        let model = PanelModel()
+        model.hover(index: 3, mouse: NSPoint(x: 1, y: 1))
+        #expect(model.scrollTarget == nil)
+
+        model.move(by: 1, count: 5)
+        #expect(model.scrollTarget == 4)
     }
 }
 
@@ -81,14 +90,46 @@ struct PanelHoverTests {
         #expect(model.selection == 2)
     }
 
+    /// Moving the mouse off an item, into empty space or out of the panel,
+    /// removes the highlight.
+    @Test func movingTheMouseOffAnItemClearsTheHighlight() {
+        let model = PanelModel()
+        model.hover(index: 2, mouse: NSPoint(x: 10, y: 10))
+        model.hoverEnded(index: 2, mouse: NSPoint(x: 10, y: 60))
+
+        #expect(model.selection == nil)
+    }
+
+    /// Going from one item straight to the next: the old item's "ended" can
+    /// arrive after the new item's hover. It must not clear the new one.
+    @Test func movingToTheNextItemKeepsItHighlighted() {
+        let model = PanelModel()
+        model.hover(index: 2, mouse: NSPoint(x: 10, y: 10))
+        model.hover(index: 3, mouse: NSPoint(x: 10, y: 20))
+        model.hoverEnded(index: 2, mouse: NSPoint(x: 10, y: 21))
+
+        #expect(model.selection == 3)
+    }
+
+    @Test func arrowKeysContinueFromTheLastHoveredItem() {
+        let model = PanelModel()
+        model.hover(index: 2, mouse: NSPoint(x: 10, y: 10))
+        model.hoverEnded(index: 2, mouse: NSPoint(x: 10, y: 60))
+
+        model.move(by: 1, count: 5)
+
+        #expect(model.selection == 3)
+    }
+
     /// When the list scrolls under a mouse that hasn't moved, the item that
-    /// ends up under it must not steal the keyboard selection.
+    /// ends up under it must not steal or clear the keyboard selection.
     @Test func ignoresHoverWhenOnlyTheListMovedUnderAStillMouse() {
         let model = PanelModel()
         model.hover(index: 0, mouse: NSPoint(x: 10, y: 10))
         model.move(by: 1, count: 5)
         model.move(by: 1, count: 5)
 
+        model.hoverEnded(index: 0, mouse: NSPoint(x: 10, y: 10))
         model.hover(index: 1, mouse: NSPoint(x: 10, y: 10))
 
         #expect(model.selection == 2)
@@ -103,6 +144,15 @@ struct PanelHoverTests {
 
         #expect(model.selection == 0)
         #expect(model.openCount == before + 1)
+    }
+
+    @Test func resetFixesTheTimeThatTimestampsAreShownRelativeTo() {
+        let model = PanelModel()
+        let opened = Date(timeIntervalSince1970: 1_000_000)
+
+        model.reset(now: opened)
+
+        #expect(model.openedAt == opened)
     }
 }
 

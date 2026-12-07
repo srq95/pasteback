@@ -12,11 +12,14 @@ extension KeyboardShortcuts.Name {
 @MainActor
 final class PanelController {
     private let history: HistoryStore
+    private let watcher: ClipboardWatcher
     private let model = PanelModel()
     private lazy var panel = makePanel()
 
-    init(history: HistoryStore) {
+    init(history: HistoryStore, watcher: ClipboardWatcher) {
         self.history = history
+        self.watcher = watcher
+        _ = panel // build it now, so the first opening is as fast as the rest
         KeyboardShortcuts.onKeyDown(for: .showHistory) { [weak self] in
             self?.toggle()
         }
@@ -49,7 +52,7 @@ final class PanelController {
     private func choose(_ item: ClipItem) {
         hide()
         // Step 4 will also paste into the app you were using.
-        history.copy(item)
+        watcher.write(item.text)
     }
 
     private func handle(_ key: HistoryPanel.Key) {
@@ -58,8 +61,8 @@ final class PanelController {
         case .down: model.move(by: 1, count: history.items.count)
         case .dismiss: hide()
         case .choose:
-            if history.items.indices.contains(model.selection) {
-                choose(history.items[model.selection])
+            if let index = model.selection, history.items.indices.contains(index) {
+                choose(history.items[index])
             }
         }
     }

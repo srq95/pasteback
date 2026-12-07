@@ -28,7 +28,7 @@ final class HistoryPanel: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = true
-        animationBehavior = .utilityWindow
+        animationBehavior = .none // appear instantly
     }
 
     // A non-activating panel only gets arrow keys and Enter if it can become key.

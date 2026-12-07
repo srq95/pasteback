@@ -67,13 +67,6 @@ final class HistoryStore {
         pasteboard.clearContents()
     }
 
-    /// Puts an item back on the clipboard. The watcher then sees the change
-    /// and moves the item to the top of the history.
-    func copy(_ item: ClipItem, to pasteboard: NSPasteboard = .general) {
-        pasteboard.clearContents()
-        pasteboard.setString(item.text, forType: .string)
-    }
-
     // MARK: - Storage
 
     /// The on-disk history, in `~/Library/Application Support/<bundle ID>/`.

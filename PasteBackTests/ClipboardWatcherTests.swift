@@ -50,6 +50,25 @@ final class ClipboardWatcherTests {
         #expect(captured == ["one", "two"])
     }
 
+    /// Putting a history item back on the clipboard must not count as a new
+    /// copy, or the item would jump to the top. Windows keeps the order too.
+    @Test func ownWritesAreNotRecordedAsNewCopies() {
+        watcher.write("from history")
+        watcher.poll()
+
+        #expect(captured.isEmpty)
+        #expect(pasteboard.string(forType: .string) == "from history")
+    }
+
+    @Test func aRealCopyAfterAnOwnWriteIsStillRecorded() {
+        watcher.write("from history")
+        watcher.poll()
+        copy("typed by hand")
+        watcher.poll()
+
+        #expect(captured == ["typed by hand"])
+    }
+
     /// An app clears the clipboard, then writes to it. If we look in between,
     /// we must look again rather than miss the copy.
     @Test func catchesACopyThatWasStillBeingWritten() {

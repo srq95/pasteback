@@ -36,30 +36,52 @@ struct HistoryPanelView: View {
     private var list: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 4) {
+                LazyVStack(spacing: 0) {
                     ForEach(Array(history.items.enumerated()), id: \.element.id) { index, item in
-                        HistoryRow(item: item, isSelected: index == model.selection)
-                            .id(index)
-                            .onContinuousHover { phase in
-                                if case .active = phase {
-                                    model.hover(index: index, mouse: NSEvent.mouseLocation)
-                                }
+                        HistoryRow(
+                            item: item,
+                            age: Self.age(of: item, at: model.openedAt),
+                            isSelected: index == model.selection
+                        )
+                        .padding(.vertical, 2) // the gap belongs to a row, so hover doesn't flicker
+                        .contentShape(Rectangle())
+                        .id(index)
+                        .onContinuousHover { phase in
+                            switch phase {
+                            case .active: model.hover(index: index, mouse: NSEvent.mouseLocation)
+                            case .ended: model.hoverEnded(index: index, mouse: NSEvent.mouseLocation)
                             }
-                            .onTapGesture { onChoose(item) }
+                        }
+                        .onTapGesture { onChoose(item) }
                     }
                 }
                 .padding(.horizontal, 8)
-                .padding(.bottom, 8)
+                .padding(.bottom, 6)
             }
-            .onChange(of: model.selection) { _, selection in
-                proxy.scrollTo(selection)
+            .onChange(of: model.scrollTarget) { _, target in
+                if let target { proxy.scrollTo(target) }
             }
         }
     }
 }
 
+private extension HistoryPanelView {
+    static let ageFormatter: RelativeDateTimeFormatter = {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .short
+        return formatter
+    }()
+
+    /// "5 min ago", fixed at the moment the panel opened.
+    static func age(of item: ClipItem, at openedAt: Date) -> String {
+        if openedAt.timeIntervalSince(item.copiedAt) < 60 { return "Just now" }
+        return ageFormatter.localizedString(for: item.copiedAt, relativeTo: openedAt)
+    }
+}
+
 private struct HistoryRow: View {
     let item: ClipItem
+    let age: String
     let isSelected: Bool
 
     var body: some View {
@@ -67,7 +89,7 @@ private struct HistoryRow: View {
             Text(item.text.trimmingCharacters(in: .whitespacesAndNewlines))
                 .lineLimit(3)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(item.copiedAt, format: .relative(presentation: .named))
+            Text(age)
                 .font(.caption)
                 .foregroundStyle(isSelected ? .white.opacity(0.8) : .secondary)
         }
