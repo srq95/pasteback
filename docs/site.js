@@ -1,7 +1,8 @@
-// PasteBack site: the rewinding stack, the shortcut demo, reveals, the tour,
-// copy buttons, and the latest version.
+// PasteBack site: the rewinding stack, the desktop demo, reveals, copy
+// buttons, and the latest version.
 document.documentElement.classList.add("js");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const PHOTO = "assets/twilight.jpg";
 
 // ---------- Latest release ----------
 // The download links always point at the newest release; this only fills in
@@ -16,19 +17,22 @@ fetch("https://api.github.com/repos/srq95/pasteback/releases/latest")
   })
   .catch(() => {});
 
-// ---------- Copy buttons ----------
+// ---------- Copy buttons: icon only, with a tooltip ----------
 document.querySelectorAll("[data-copy]").forEach((button) => {
+  const icon = button.querySelector("use");
   button.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(button.dataset.copy);
-      button.textContent = "Copied";
       button.dataset.done = "";
+      button.dataset.tip = "Copied";
+      icon.setAttribute("href", "#i-check");
       setTimeout(() => {
-        button.textContent = "Copy";
         delete button.dataset.done;
+        button.dataset.tip = "Copy command";
+        icon.setAttribute("href", "#i-copy");
       }, 1600);
     } catch {
-      button.textContent = "Select and copy";
+      button.dataset.tip = "Select the text to copy it";
     }
   });
 });
@@ -42,20 +46,32 @@ const revealed = new IntersectionObserver(
       revealed.unobserve(entry.target);
     });
   },
-  { threshold: 0.18, rootMargin: "0px 0px -8% 0px" }
+  { threshold: 0.2, rootMargin: "0px 0px -8% 0px" }
 );
-// Siblings come in one after another.
-document.querySelectorAll(".bento .tile, .steps .step").forEach((element, index) => {
+document.querySelectorAll(".bento .tile, .shots .shot").forEach((element, index) => {
   element.style.setProperty("--d", `${(index % 3) * 0.09}s`);
 });
-document.querySelectorAll(".reveal, .steps, .privacy-card").forEach((element) => revealed.observe(element));
+const revealables = [...document.querySelectorAll(".reveal, .steps, .privacy-card")];
+revealables.forEach((element) => revealed.observe(element));
+// Backup for slow observers: anything already in view is shown on scroll.
+let revealQueued = false;
+window.addEventListener("scroll", () => {
+  if (revealQueued) return;
+  revealQueued = true;
+  requestAnimationFrame(() => {
+    revealQueued = false;
+    revealables.forEach((element) => {
+      if (!element.classList.contains("in") && element.getBoundingClientRect().top < innerHeight * 0.9) element.classList.add("in");
+    });
+  });
+}, { passive: true });
 
 // ---------- The hero: your history, rewinding ----------
 const copies = [
   { glyph: "msg", app: "Messages", text: "Can we move the design review to Thursday at 3 pm?", age: "Just now" },
-  { glyph: "safari", app: "Safari", text: "github.com/srq95/pasteback", age: "3 min ago", link: true },
-  { glyph: "photo", app: "Preview", image: true, age: "18 min ago" },
-  { glyph: "term", app: "Terminal", text: 'git commit -m "Add search"', age: "7 min ago" },
+  { glyph: "photo", app: "Preview", image: true, age: "4 min ago" },
+  { glyph: "safari", app: "Safari", text: "github.com/srq95/pasteback", age: "6 min ago", link: true },
+  { glyph: "term", app: "Terminal", text: 'git commit -m "Add search"', age: "9 min ago" },
   { glyph: "mail", app: "Mail", text: "Hi Sam, the November invoice is attached.", age: "42 min ago" },
   { glyph: "notes", app: "Notes", text: "221 Garden Lane, Suite 4, San Francisco", age: "3 days ago" },
 ];
@@ -63,7 +79,7 @@ const copies = [
 function fillCard(card, copy, position) {
   card.innerHTML = `
     <div class="c-app"><i class="g ${copy.glyph}"></i><span></span></div>
-    ${copy.image ? '<div class="c-image"></div>' : '<div class="c-text"></div>'}
+    ${copy.image ? `<img class="c-image" src="${PHOTO}" alt="" width="1600" height="1000">` : '<div class="c-text"></div>'}
     <div class="c-meta"><span class="c-age"></span><span class="c-key"></span></div>`;
   card.querySelector(".c-app span").textContent = copy.app;
   if (!copy.image) {
@@ -76,13 +92,45 @@ function fillCard(card, copy, position) {
 }
 
 const stack = document.getElementById("stack");
+const sweep = document.getElementById("sweep");
+const sweepPath = document.getElementById("sweep-path");
+const sweepHead = document.getElementById("sweep-head");
+const sweepLength = sweepPath.getTotalLength();
 let cards = [...stack.querySelectorAll(".card")].reverse(); // front first
-let next = 0;
 cards.forEach((card, slot) => fillCard(card, copies[slot], slot));
-next = cards.length;
+let next = cards.length;
 
-// Every few seconds the front card is pasted away and an older copy moves up.
+// The arrow sweeps back along its arc while the front card is put away and
+// an older copy comes forward. Drawn frame by frame: the line grows, and the
+// head sits on the curve, turned to its direction, so it always points along it.
+function drawSweep(progress) {
+  sweepPath.style.strokeDashoffset = String(100 * (1 - progress));
+  const distance = progress * sweepLength;
+  const here = sweepPath.getPointAtLength(distance);
+  const ahead = sweepPath.getPointAtLength(Math.min(sweepLength, distance + 2));
+  const behind = sweepPath.getPointAtLength(Math.max(0, distance - 2));
+  const angle = (Math.atan2(ahead.y - behind.y, ahead.x - behind.x) * 180) / Math.PI;
+  sweepHead.setAttribute("transform", `translate(${here.x} ${here.y}) rotate(${angle}) scale(1.35)`);
+}
+
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+let fadeTimer;
+function playSweep() {
+  clearTimeout(fadeTimer);
+  sweep.classList.remove("fade");
+  sweep.classList.add("on");
+  const start = performance.now();
+  const frame = (now) => {
+    const t = Math.min(1, (now - start) / 1100);
+    drawSweep(easeInOut(t));
+    if (t < 1) requestAnimationFrame(frame);
+    else fadeTimer = setTimeout(() => sweep.classList.add("fade"), 1300);
+  };
+  requestAnimationFrame(frame);
+}
+
 function rewind() {
+  playSweep();
   const [front, ...rest] = cards;
   front.dataset.slot = "out";
   rest.forEach((card, index) => (card.dataset.slot = String(index)));
@@ -91,7 +139,7 @@ function rewind() {
     next += 1;
     front.dataset.slot = "in";
     stack.prepend(front); // drawn behind the others
-    front.getBoundingClientRect(); // apply "in" before animating to the back slot
+    front.getBoundingClientRect();
     front.dataset.slot = "2";
     cards = [...rest, front];
     cards.forEach((card, index) => {
@@ -100,7 +148,13 @@ function rewind() {
     });
   }, 820);
 }
-if (!reduceMotion) setInterval(rewind, 3200);
+if (reduceMotion) {
+  sweep.classList.add("on");
+  drawSweep(1);
+} else {
+  setTimeout(playSweep, 900);
+  setInterval(rewind, 3600);
+}
 
 // The stack leans toward the pointer.
 const scene = document.getElementById("scene");
@@ -114,12 +168,12 @@ if (!reduceMotion && matchMedia("(pointer: fine)").matches) {
   });
 }
 
-// ---------- The shortcut, acted out ----------
+// ---------- The desktop demo ----------
 const items = [
   { app: "Messages", glyph: "msg", text: "Can we move the design review to Thursday at 3 pm?", age: "Just now" },
-  { app: "Safari", glyph: "safari", text: "https://github.com/srq95/pasteback", age: "3 min ago", link: true },
-  { app: "Terminal", glyph: "term", text: 'git commit -m "Add search to the clipboard panel"', age: "7 min ago" },
-  { app: "Preview", glyph: "photo", image: true, text: "Sunset", age: "18 min ago" },
+  { app: "Preview", glyph: "photo", image: true, text: "Twilight", age: "4 min ago" },
+  { app: "Safari", glyph: "safari", text: "https://github.com/srq95/pasteback", age: "6 min ago", link: true },
+  { app: "Terminal", glyph: "term", text: 'git commit -m "Add search to the clipboard panel"', age: "9 min ago" },
   { app: "Mail", glyph: "mail", text: "Hi Sam, the November invoice is attached. Thanks for a great month!", age: "42 min ago" },
   { app: "Finder", glyph: "file", file: "Invoice-November.pdf", text: "Invoice-November.pdf", age: "1 hr ago" },
   { app: "Notes", glyph: "notes", text: "Our office address: 221 Garden Lane, Suite 4, San Francisco", age: "3 days ago" },
@@ -131,12 +185,19 @@ const list = document.getElementById("demo-rows");
 const search = document.getElementById("demo-search");
 const count = document.getElementById("demo-count");
 const note = document.getElementById("note");
+const menuIcon = document.querySelector(".mb-icon");
 const keys = [...document.querySelectorAll(".key")];
 let selected = 0;
 let visible = items;
 
+// The menu bar clock shows the visitor's time.
+const clock = document.getElementById("clock");
+const tick = () => (clock.textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+tick();
+setInterval(tick, 30_000);
+
 function matches(item, query) {
-  const fields = `${item.text} ${item.app} ${item.image ? "image picture" : ""}`.toLowerCase();
+  const fields = `${item.text} ${item.app} ${item.image ? "image picture photo" : ""}`.toLowerCase();
   return query.toLowerCase().split(/\s+/).filter(Boolean).every((word) => fields.includes(word));
 }
 
@@ -153,13 +214,13 @@ function render() {
       row.innerHTML = `
         <i class="g ${item.glyph}"></i>
         <span>
-          ${item.image ? '<span class="image" role="img" aria-label="A copied image of a sunset"></span>' : `<span class="text${item.link ? " link" : ""}"></span>`}
+          ${item.image ? `<img class="image" src="${PHOTO}" alt="A copied photo of a twilight landscape" width="1600" height="1000">` : `<span class="text${item.link ? " link" : ""}"></span>`}
           <span class="meta"></span>
         </span>
         ${index < 9 ? `<span class="rk">⌘${index + 1}</span>` : ""}`;
       if (!item.image) row.querySelector(".text").textContent = item.text;
       row.querySelector(".meta").textContent = `${item.image ? "1600 × 1000, " : ""}${item.app}, ${item.age}`;
-      row.addEventListener("mouseenter", () => select(index));
+      row.addEventListener("mouseenter", () => select(index, false));
       row.addEventListener("click", () => paste(item));
       return row;
     })
@@ -173,23 +234,36 @@ function render() {
   }
 }
 
-function select(index) {
+// Keeps the highlighted row in view when the arrow keys move it.
+function select(index, scroll = true) {
   selected = index;
-  list.querySelectorAll(".row").forEach((row, i) => row.setAttribute("aria-selected", i === index ? "true" : "false"));
+  list.querySelectorAll(".row").forEach((row, i) => {
+    row.setAttribute("aria-selected", i === index ? "true" : "false");
+    if (i === index && scroll) {
+      // Instant, like a native list: just enough to bring the row into view.
+      const top = row.offsetTop - list.offsetTop;
+      if (top < list.scrollTop) list.scrollTop = top - 4;
+      else if (top + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + row.offsetHeight - list.clientHeight + 4;
+    }
+  });
 }
 
 function paste(item) {
   const line = document.createElement("p");
   line.className = "pasted";
   if (item.image) {
-    line.innerHTML = '<span class="thumb" role="img" aria-label="Pasted image"></span>';
+    const image = document.createElement("img");
+    image.src = PHOTO;
+    image.alt = "Pasted photo";
+    line.append(image);
   } else if (item.file) {
-    line.innerHTML = '<span class="chip"></span>';
-    line.querySelector(".chip").textContent = item.file;
+    line.innerHTML = '<span class="chip"><i class="g file"></i><span></span></span>';
+    line.querySelector(".chip span").textContent = item.file;
   } else {
     line.textContent = item.text;
   }
   note.insertBefore(line, note.querySelector(".caret-line"));
+  // Keep the note tidy: only the two latest pastes stay.
   const pasted = note.querySelectorAll(".pasted");
   if (pasted.length > 2) pasted[0].remove();
   search.value = "";
@@ -201,30 +275,39 @@ let pressing = false;
 function pressKeys() {
   if (pressing) return;
   pressing = true;
-  panel.classList.remove("opening");
   panel.classList.add("closed");
+  panel.classList.remove("opening");
+  menuIcon.classList.remove("lit");
   keys.forEach((key) => key.classList.remove("down"));
-  const step = reduceMotion ? 0 : 260;
-  keys.forEach((key, index) => setTimeout(() => key.classList.add("down"), step * index));
+  const step = reduceMotion ? 0 : 240;
+  keys.forEach((key, index) => setTimeout(() => key.classList.add("down"), 300 + step * index));
   setTimeout(() => {
+    render();
+    list.scrollTop = 0;
     panel.classList.remove("closed");
     panel.classList.add("opening");
-    render();
-  }, step * keys.length + 80);
+    menuIcon.classList.add("lit");
+  }, 300 + step * keys.length + 60);
   setTimeout(() => {
     keys.forEach((key) => key.classList.remove("down"));
+    menuIcon.classList.remove("lit");
     pressing = false;
-  }, step * keys.length + 600);
+  }, 300 + step * keys.length + 700);
 }
 
-panel.classList.add("closed");
 render();
-// The keys play the first time the keys or the demo come into view (so the
-// panel is open even if someone scrolls straight past the keys).
+// The first time the keys or the desktop come into view (with the same
+// scroll backup as the reveals).
+let played = false;
+function playOnce() {
+  if (played) return;
+  played = true;
+  pressKeys();
+}
 const keysObserver = new IntersectionObserver(
   (entries, observer) => {
     if (entries.some((entry) => entry.isIntersecting)) {
-      pressKeys();
+      playOnce();
       observer.disconnect();
     }
   },
@@ -232,6 +315,9 @@ const keysObserver = new IntersectionObserver(
 );
 keysObserver.observe(document.getElementById("keys"));
 keysObserver.observe(demo);
+window.addEventListener("scroll", () => {
+  if (!played && demo.getBoundingClientRect().top < innerHeight * 0.7) playOnce();
+}, { passive: true });
 document.getElementById("replay").addEventListener("click", pressKeys);
 keys.forEach((key) => key.addEventListener("click", pressKeys));
 
@@ -266,45 +352,6 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     document.getElementById("shortcut").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
     pressKeys();
-    setTimeout(() => search.focus({ preventScroll: true }), 700);
+    setTimeout(() => search.focus({ preventScroll: true }), 900);
   }
 });
-
-// ---------- Tour: tabs that advance on their own ----------
-const tabs = [...document.querySelectorAll(".tabs [role=tab]")];
-const shotImage = document.getElementById("shot-img");
-const caption = document.getElementById("shot-caption");
-const progress = document.getElementById("shot-progress");
-let tourTimer;
-let current = 0;
-
-function show(index, user = false) {
-  current = index;
-  const tab = tabs[index];
-  tabs.forEach((t) => t.setAttribute("aria-selected", String(t === tab)));
-  shotImage.classList.add("swap");
-  setTimeout(() => {
-    shotImage.src = `screenshots/${tab.dataset.shot}.jpg`;
-    shotImage.alt = tab.dataset.caption;
-    caption.textContent = tab.dataset.caption;
-    shotImage.onload = () => shotImage.classList.remove("swap");
-  }, reduceMotion ? 0 : 220);
-  clearTimeout(tourTimer);
-  progress.classList.remove("run");
-  if (user || reduceMotion) return; // stop advancing once someone picks a tab
-  progress.getBoundingClientRect();
-  progress.classList.add("run");
-  tourTimer = setTimeout(() => show((current + 1) % tabs.length), 5500);
-}
-tabs.forEach((tab, index) => tab.addEventListener("click", () => show(index, true)));
-// Preload so switching is instant.
-tabs.forEach((tab) => { new Image().src = `screenshots/${tab.dataset.shot}.jpg`; });
-new IntersectionObserver(
-  (entries, observer) => {
-    if (entries.some((entry) => entry.isIntersecting)) {
-      show(0);
-      observer.disconnect();
-    }
-  },
-  { threshold: 0.3 }
-).observe(document.getElementById("shot"));

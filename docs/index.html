@@ -25,6 +25,13 @@
     <div class="stars"></div>
   </div>
 
+  <!-- Reused icons -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-copy" viewBox="0 0 20 20"><rect x="7" y="7" width="10" height="10" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M13 7V5.2A2.2 2.2 0 0 0 10.8 3H5.2A2.2 2.2 0 0 0 3 5.2v5.6A2.2 2.2 0 0 0 5.2 13H7" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-check" viewBox="0 0 20 20"><path d="m4.5 10.5 3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-download" viewBox="0 0 20 20"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16.5h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
   <header class="nav">
     <div class="nav-inner">
       <a class="brand" href="#top">
@@ -37,7 +44,7 @@
         <a href="#tour">Tour</a>
         <a href="#install">Install</a>
       </nav>
-      <a class="btn btn-small" href="https://github.com/srq95/pasteback/releases/latest/download/PasteBack.dmg">Download</a>
+      <a class="btn btn-small" href="https://github.com/srq95/pasteback/releases/latest/download/PasteBack.dmg" title="Download the latest PasteBack for Mac">Download</a>
     </div>
   </header>
 
@@ -58,11 +65,11 @@
       <p class="lede reveal">PasteBack keeps a history of everything you copy on your Mac. Press <kbd>⌃</kbd><kbd>⌘</kbd><kbd>V</kbd>, pick what you need, and it lands right where you were typing.</p>
 
       <div class="actions reveal">
-        <a class="btn" href="https://github.com/srq95/pasteback/releases/latest/download/PasteBack.dmg">
-          <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16.5h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <a class="btn" href="https://github.com/srq95/pasteback/releases/latest/download/PasteBack.dmg" title="Download the latest PasteBack for Mac">
+          <svg aria-hidden="true" width="18" height="18"><use href="#i-download"/></svg>
           Download for Mac
         </a>
-        <a class="btn btn-ghost" href="https://github.com/srq95/pasteback">
+        <a class="btn btn-ghost" href="https://github.com/srq95/pasteback" title="See the source code on GitHub">
           <svg aria-hidden="true" viewBox="0 0 16 16" width="17" height="17"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
           View on GitHub
         </a>
@@ -71,18 +78,18 @@
 
       <!-- The memorable thing: your history, rewinding. -->
       <div class="scene" id="scene" aria-hidden="true">
-        <svg class="orbit" viewBox="0 0 600 600">
+        <svg class="sweep" id="sweep" viewBox="0 0 640 512">
           <defs>
-            <linearGradient id="arrow" x1="0" y1="1" x2="1" y2="0">
+            <linearGradient id="sweep-gradient" x1="1" y1="1" x2="0" y2="0">
               <stop offset="0" stop-color="#FDBA74"/>
-              <stop offset="0.5" stop-color="#FB7185"/>
+              <stop offset="0.55" stop-color="#FB7185"/>
               <stop offset="1" stop-color="#F0ABFC"/>
             </linearGradient>
           </defs>
-          <g class="orbit-spin">
-            <path class="orbit-path" d="M 470 470 A 240 240 0 1 0 300 60" fill="none" stroke="url(#arrow)" stroke-width="16" stroke-linecap="round"/>
-            <path class="orbit-head" d="M 300 26 L 262 62 L 304 92 Z" fill="#F5B8FD"/>
-          </g>
+          <!-- Wide enough to clear the cards: from the lower right, counterclockwise
+               over the top, to the lower left. That direction reads as "back". -->
+          <path id="sweep-path" class="sweep-path" d="M 600 345 A 290 290 0 1 0 40 345" pathLength="100" fill="none" stroke="url(#sweep-gradient)" stroke-width="12" stroke-linecap="round"/>
+          <path class="sweep-head" id="sweep-head" d="M 18 0 L -12 -15 L -6 0 L -12 15 Z" fill="#F5B8FD"/>
         </svg>
         <div class="stack" id="stack">
           <div class="card" data-slot="2"></div>
@@ -93,22 +100,29 @@
       </div>
     </section>
 
-    <!-- ============ The shortcut, acted out ============ -->
+    <!-- ============ The shortcut, on a little Mac desktop ============ -->
     <section class="shortcut" id="shortcut" aria-labelledby="shortcut-title">
       <header class="section-head reveal">
         <h2 id="shortcut-title">One shortcut, from any app</h2>
-        <p>Press it below, then use the arrow keys and Return. The note on the left is where it pastes.</p>
+        <p>Watch it, then try it: arrow keys to choose, Return to paste into the note, or type to search.</p>
       </header>
 
-      <div class="keys" id="keys" aria-hidden="true">
-        <span class="key" data-k="0">⌃<small>control</small></span>
-        <span class="key" data-k="1">⌘<small>command</small></span>
-        <span class="key wide" data-k="2">V</span>
+      <div class="keys reveal" id="keys">
+        <button class="key" type="button" data-tip="Control" aria-label="Press Control Command V">⌃</button>
+        <button class="key" type="button" data-tip="Command" aria-label="Press Control Command V">⌘</button>
+        <button class="key" type="button" data-tip="V opens PasteBack" aria-label="Press Control Command V">V</button>
       </div>
 
-      <div class="demo" id="demo" tabindex="0" aria-label="A working demo of PasteBack. Use the up and down arrows to choose, Return to paste into the note, or type to search.">
+      <div class="desktop reveal" id="demo" tabindex="0" aria-label="A working demo of PasteBack on a Mac desktop. Use the up and down arrows to choose, Return to paste into the note, or type to search.">
+        <div class="menubar" aria-hidden="true">
+          <span class="apple"></span><b>Notes</b><span>File</span><span>Edit</span><span>View</span>
+          <span class="spacer"></span>
+          <span class="mb-icon" data-tip="PasteBack lives here"><img src="assets/menubar-icon.svg" alt="" width="17" height="16"></span>
+          <span class="clock" id="clock">9:41</span>
+        </div>
+
         <div class="note" aria-hidden="true">
-          <div class="note-bar"><i></i><i></i><i></i><span>Notes</span></div>
+          <div class="note-bar"><i></i><i></i><i></i><span>Friday plan</span></div>
           <div class="note-body" id="note">
             <p class="note-title">Friday plan</p>
             <p>Send Sam the invoice, then book the review.</p>
@@ -116,7 +130,7 @@
           </div>
         </div>
 
-        <div class="panel" id="panel">
+        <div class="panel closed" id="panel">
           <div class="search">
             <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m13 13 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
             <input id="demo-search" type="text" placeholder="Search clipboard" aria-label="Search the demo clipboard" autocomplete="off" spellcheck="false">
@@ -129,7 +143,7 @@
           </div>
         </div>
       </div>
-      <p class="demo-hint reveal"><kbd>↑</kbd><kbd>↓</kbd> choose <span class="sep"></span> <kbd>↩</kbd> paste <span class="sep"></span> type to search <span class="sep"></span> <button class="link" type="button" id="replay">Press the keys again</button></p>
+      <p class="demo-hint reveal"><button class="link" type="button" id="replay">Play the shortcut again</button></p>
     </section>
 
     <!-- ============ Features ============ -->
@@ -153,7 +167,7 @@
 
         <article class="tile t-media reveal">
           <div class="art art-media" aria-hidden="true">
-            <div class="photo"></div>
+            <img class="photo" src="assets/twilight.jpg" alt="" width="1600" height="1000" loading="lazy">
             <div class="chip"><i class="g file"></i>Invoice-November.pdf</div>
           </div>
           <h3>Images and files too</h3>
@@ -173,7 +187,7 @@
         <article class="tile t-preview reveal">
           <div class="art art-preview" aria-hidden="true">
             <div class="mini-panel"><div></div><div class="on"></div><div></div></div>
-            <div class="mini-preview"><div class="photo"></div></div>
+            <div class="mini-preview"><img src="assets/twilight.jpg" alt="" width="1600" height="1000" loading="lazy"></div>
           </div>
           <h3>Look before you paste</h3>
           <p><kbd>⌘Y</kbd> shows the whole image, all the text, or every file.</p>
@@ -201,35 +215,38 @@
       </div>
     </section>
 
-    <!-- ============ Tour ============ -->
+    <!-- ============ Tour: a bento of real screenshots ============ -->
     <section class="tour" id="tour" aria-labelledby="tour-title">
       <header class="section-head reveal">
-        <h2 id="tour-title">Take the tour</h2>
+        <h2 id="tour-title">See it in action</h2>
         <p>Real screenshots, taken with sample data.</p>
       </header>
 
-      <div class="tabs reveal" role="tablist" aria-label="Screenshots">
-        <button role="tab" aria-selected="true" aria-controls="shot" data-shot="preview" data-caption="⌘Y opens a full preview beside the list.">Preview</button>
-        <button role="tab" aria-selected="false" aria-controls="shot" data-shot="search" data-caption="Just start typing to search everything you copied.">Search</button>
-        <button role="tab" aria-selected="false" aria-controls="shot" data-shot="menu" data-caption="Recent copies, pinned items and a pause switch in the menu bar.">Menu bar</button>
-        <button role="tab" aria-selected="false" aria-controls="shot" data-shot="panel-light" data-caption="Light or dark, Liquid Glass or Classic: it follows your Mac.">Light mode</button>
-        <button role="tab" aria-selected="false" aria-controls="shot" data-shot="settings-shortcuts" data-caption="Set your own shortcut by pressing it, or pick a suggestion.">Settings</button>
+      <div class="shots">
+        <figure class="shot shot-main reveal">
+          <div class="shot-frame"><img src="screenshots/preview.jpg" alt="The PasteBack panel with a large preview of a copied image beside it" width="972" height="612" loading="lazy"></div>
+          <figcaption><strong>Preview before you paste.</strong> <kbd>⌘Y</kbd> shows the full image, all the text, or every file.</figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <div class="shot-frame"><img src="screenshots/search.jpg" alt="Searching the clipboard for invoice" width="502" height="612" loading="lazy"></div>
+          <figcaption><strong>Search.</strong> Just start typing.</figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <div class="shot-frame"><img src="screenshots/menu.jpg" alt="The menu bar dropdown with pinned and recent copies" width="452" height="607" loading="lazy"></div>
+          <figcaption><strong>Menu bar.</strong> Recent copies and a pause switch.</figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <div class="shot-frame"><img src="screenshots/panel-light.jpg" alt="The PasteBack panel in light mode" width="502" height="612" loading="lazy"></div>
+          <figcaption><strong>Light mode.</strong> Follows your Mac's look.</figcaption>
+        </figure>
       </div>
-
-      <figure class="viewer reveal" id="shot" role="tabpanel">
-        <div class="viewer-frame">
-          <img id="shot-img" src="screenshots/preview.jpg" alt="PasteBack screenshot" width="972" height="612">
-        </div>
-        <figcaption id="shot-caption">⌘Y opens a full preview beside the list.</figcaption>
-        <div class="progress" aria-hidden="true"><span id="shot-progress"></span></div>
-      </figure>
     </section>
 
     <!-- ============ Privacy ============ -->
     <section class="privacy" aria-labelledby="privacy-title">
       <div class="privacy-card reveal">
         <div class="shield" aria-hidden="true">
-          <svg viewBox="0 0 64 64" width="64" height="64"><path d="M32 6 10 14v16c0 14 9.5 24 22 28 12.5-4 22-14 22-28V14L32 6Z" fill="none" stroke="url(#arrow2)" stroke-width="4" stroke-linejoin="round"/><path d="m22 32 7 7 13-14" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="tick"/><defs><linearGradient id="arrow2" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2DD4BF"/><stop offset="1" stop-color="#A78BFA"/></linearGradient></defs></svg>
+          <svg viewBox="0 0 64 64" width="64" height="64"><defs><linearGradient id="shield-gradient" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2DD4BF"/><stop offset="1" stop-color="#A78BFA"/></linearGradient></defs><path d="M32 6 10 14v16c0 14 9.5 24 22 28 12.5-4 22-14 22-28V14L32 6Z" fill="none" stroke="url(#shield-gradient)" stroke-width="4" stroke-linejoin="round"/><path d="m22 32 7 7 13-14" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="tick"/></svg>
         </div>
         <h2 id="privacy-title">Your clipboard stays on your Mac</h2>
         <ul class="privacy-list">
@@ -249,17 +266,17 @@
       </header>
 
       <ol class="steps" id="steps">
-        <li class="step reveal">
+        <li class="step">
           <span class="num">1</span>
           <h3>Download</h3>
           <p>Get <a href="https://github.com/srq95/pasteback/releases/latest/download/PasteBack.dmg">PasteBack.dmg</a>, open it, and drag PasteBack into Applications.</p>
         </li>
-        <li class="step reveal">
+        <li class="step">
           <span class="num">2</span>
           <h3>Allow it once</h3>
-          <p>Open PasteBack. When macOS says it can't verify it, click <b>Done</b>. Then go to <b>System Settings → Privacy &amp; Security</b>, scroll down, click <b>Open Anyway</b> and confirm.</p>
+          <p>Open PasteBack. When macOS says it can't verify it, click <b>Done</b>. Then open <b>System Settings → Privacy &amp; Security</b>, scroll down, click <b>Open Anyway</b> and confirm.</p>
         </li>
-        <li class="step reveal">
+        <li class="step">
           <span class="num">3</span>
           <h3>Press <kbd>⌃</kbd><kbd>⌘</kbd><kbd>V</kbd></h3>
           <p>The first time you paste, allow <b>Accessibility</b> so PasteBack can press <kbd>⌘V</kbd> for you.</p>
@@ -268,17 +285,17 @@
 
       <div class="alt reveal">
         <div class="alt-item">
-          <p>Skip step 2 with one Terminal command:</p>
+          <p>Skip step 2 with one command in Terminal</p>
           <div class="command">
             <code>xattr -dr com.apple.quarantine /Applications/PasteBack.app</code>
-            <button class="copy" type="button" data-copy="xattr -dr com.apple.quarantine /Applications/PasteBack.app" aria-label="Copy the Terminal command">Copy</button>
+            <button class="copy" type="button" data-copy="xattr -dr com.apple.quarantine /Applications/PasteBack.app" data-tip="Copy command" aria-label="Copy the Terminal command"><svg width="17" height="17" aria-hidden="true"><use href="#i-copy"/></svg></button>
           </div>
         </div>
         <div class="alt-item">
-          <p>Or install with Homebrew:</p>
+          <p>Or install with Homebrew</p>
           <div class="command">
             <code>brew trust srq95/tap &amp;&amp; brew install --cask srq95/tap/pasteback</code>
-            <button class="copy" type="button" data-copy="brew trust srq95/tap && brew install --cask srq95/tap/pasteback" aria-label="Copy the Homebrew command">Copy</button>
+            <button class="copy" type="button" data-copy="brew trust srq95/tap && brew install --cask srq95/tap/pasteback" data-tip="Copy command" aria-label="Copy the Homebrew command"><svg width="17" height="17" aria-hidden="true"><use href="#i-copy"/></svg></button>
           </div>
         </div>
       </div>
@@ -288,8 +305,8 @@
     <section class="closing reveal" aria-labelledby="closing-title">
       <img class="closing-icon" src="assets/icon.png" alt="" width="120" height="120">
       <h2 id="closing-title">Never lose a copy again</h2>
-      <a class="btn" href="https://github.com/srq95/pasteback/releases/latest/download/PasteBack.dmg">
-        <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16.5h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <a class="btn" href="https://github.com/srq95/pasteback/releases/latest/download/PasteBack.dmg" title="Download the latest PasteBack for Mac">
+        <svg aria-hidden="true" width="18" height="18"><use href="#i-download"/></svg>
         Download for Mac
       </a>
       <p class="fine" data-release>Version 0.1.0, 2.9 MB</p>
