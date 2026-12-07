@@ -84,7 +84,7 @@ private struct AppearanceTab: View {
     var body: some View {
         Form {
             Section {
-                HStack(spacing: 16) {
+                HStack(alignment: .top, spacing: 16) {
                     ForEach(Appearance.allCases) { option in
                         AppearanceTile(
                             option: option,
@@ -315,9 +315,11 @@ private struct AppearanceTile: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(2)
+                    // Same height for both tiles, however the text wraps.
+                    .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28, alignment: .top)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .top)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
