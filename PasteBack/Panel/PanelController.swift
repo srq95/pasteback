@@ -13,6 +13,7 @@ extension KeyboardShortcuts.Name {
 final class PanelController {
     private let history: HistoryStore
     private let watcher: ClipboardWatcher
+    private let paster = Paster()
     private let model = PanelModel()
     private lazy var panel = makePanel()
 
@@ -51,8 +52,10 @@ final class PanelController {
 
     private func choose(_ item: ClipItem) {
         hide()
-        // Step 4 will also paste into the app you were using.
         watcher.write(item.text)
+        // Without Accessibility permission this asks for it instead; the item
+        // is on the clipboard either way, so Cmd+V still works.
+        paster.paste()
     }
 
     private func handle(_ key: HistoryPanel.Key) {
