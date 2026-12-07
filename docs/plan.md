@@ -92,3 +92,35 @@ panel at the text cursor.
 | Default hotkey | **Ctrl+Cmd+V** | No common app uses it. Cmd+Shift+V was ruled out because, as a global hotkey, it would take over "Paste and Match Style" and "paste as plain text" in other apps. It can still be chosen in Settings. |
 | License | MIT | Permissive and the most common choice for open-source Mac apps. |
 | Repository | Its own repo, `pasteback` | Each app gets its own releases, issues, stars and CI. Other projects get their own repos too; locally they sit side by side in `~/Desktop/Shariq/toolshed/`. |
+
+## 7. Next phase (v0.2 → first public release)
+
+Steps 1–5 are done. This phase finishes the plan and gets PasteBack ready
+for other people. It's in three parts; each part ends in something you can try.
+
+### Part A: features, all on this Mac
+
+| # | Feature | How it works |
+|---|---|---|
+| A1 | **Exclude apps** | Privacy tab: a list of apps whose copies are never recorded, with their icons. **+** opens an app picker, **−** removes one. Installed password managers (Passwords, 1Password, Bitwarden, KeePassXC…) are offered as one-click suggestions. |
+| A2 | **Search** | Start typing in the panel to filter the history: text, file names and source app. Because letters and digits now go to search, the panel's other keys move: **⌘1–⌘9** quick paste, **⌘P** pin, **⌘⌫** delete. ↑↓, ↩, ⇧↩ and Esc stay the same (Esc clears the search first, then closes). |
+| A3 | **Larger preview** | **⌘Y**, the Quick Look shortcut, or a preview button on the highlighted row: shows the full image or the whole text next to the panel. (Space can't be used, because it types a space into the search.) |
+| A4 | **Forget history** | Privacy tab, two settings. **Forget when:** Never · PasteBack quits · the Mac shuts down or restarts. **Remove items older than:** Never · 1 day · 1 week · 30 days. Pinned items are kept unless you choose otherwise. Shutdown and restart are detected both when they happen and at the next launch (by checking the Mac's boot time), so a power cut or forced restart still clears it. |
+
+### Part B: an app icon
+
+A2-style clipboard icon, drawn in code so it's in the repo and easy to
+change, exported at every size macOS needs (16 px to 1024 px).
+
+### Part C: publishing (needs your decisions)
+
+| # | Step | Notes |
+|---|---|---|
+| C1 | **GitHub** | Create the public repo `srq95/pasteback` and push once. README screenshots have to come from you, since I can't capture the screen. |
+| C2 | **Downloadable app** | Either a paid Apple Developer account ($99/year), for a notarized DMG that opens without warnings; or free: an unnotarized DMG on GitHub Releases, with "right-click → Open" instructions, and optionally Homebrew. |
+| C3 | **Automatic updates** | Sparkle. Updates are listed in an `appcast.xml` file published with each GitHub release and signed with a private key that stays on this Mac. Settings gets "Check for updates automatically". Needs C1 and C2 first. |
+
+### Order
+
+A1 → A4 → A2 → A3 → B → C1 → C2 → C3. Every feature gets tests first, and
+each part is committed locally. Nothing is pushed until C1 is approved.
