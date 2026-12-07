@@ -1,12 +1,15 @@
 // Draws PasteBack's app icon at every size macOS needs.
-// Usage: swift scripts/make-icon.swift PasteBack/Assets.xcassets/AppIcon.appiconset
+// Usage: swift scripts/make-icon.swift PasteBack/Assets.xcassets/AppIcon.appiconset [preview.png]
+//
+// The design: a stack of glass cards (your clipboard history), fanned back
+// in time, with a glowing arrow sweeping back through them.
 import CoreGraphics
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-let output = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "AppIcon.appiconset")
-try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+let arguments = Array(CommandLine.arguments.dropFirst())
+let output = URL(fileURLWithPath: arguments.first ?? "AppIcon.appiconset")
 
 func color(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {
     CGColor(
@@ -15,8 +18,87 @@ func color(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {
     )
 }
 
+func gradient(_ colors: [CGColor], _ locations: [CGFloat]? = nil) -> CGGradient {
+    CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors as CFArray, locations: locations)!
+}
+
 func roundedRect(_ rect: CGRect, _ radius: CGFloat) -> CGPath {
     CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+}
+
+let everywhere: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+
+/// Fills `path` with a linear gradient.
+func fill(_ context: CGContext, _ path: CGPath, _ g: CGGradient, from start: CGPoint, to end: CGPoint) {
+    context.saveGState()
+    context.addPath(path)
+    context.clip()
+    context.drawLinearGradient(g, start: start, end: end, options: everywhere)
+    context.restoreGState()
+}
+
+/// Strokes `path` with a linear gradient.
+func stroke(_ context: CGContext, _ path: CGPath, width: CGFloat, _ g: CGGradient, from start: CGPoint, to end: CGPoint, cap: CGLineCap = .round) {
+    context.saveGState()
+    context.addPath(path)
+    context.setLineWidth(width)
+    context.setLineCap(cap)
+    context.setLineJoin(.round)
+    context.replacePathWithStrokedPath()
+    context.clip()
+    context.drawLinearGradient(g, start: start, end: end, options: everywhere)
+    context.restoreGState()
+}
+
+/// A soft colored glow.
+func glow(_ context: CGContext, at center: CGPoint, radius: CGFloat, _ hex: UInt32, _ alpha: CGFloat) {
+    context.drawRadialGradient(
+        gradient([color(hex, alpha), color(hex, 0)]),
+        startCenter: center, startRadius: 0, endCenter: center, endRadius: radius, options: []
+    )
+}
+
+/// One history card, rotated around the stack's center.
+func card(_ context: CGContext, angle: CGFloat, offset: CGPoint, opacity: CGFloat, isFront: Bool) {
+    let rect = CGRect(x: 322, y: 236, width: 380, height: 480)
+    let path = roundedRect(rect, 58)
+    context.saveGState()
+    context.translateBy(x: 512 + offset.x, y: 476 + offset.y)
+    context.rotate(by: angle)
+    context.translateBy(x: -512, y: -476)
+    context.setAlpha(opacity)
+
+    context.saveGState()
+    context.setShadow(offset: CGSize(width: 0, height: -18), blur: 40, color: color(0x05061A, 0.55))
+    context.addPath(path)
+    context.setFillColor(color(0xFFFFFF, isFront ? 0.98 : 0.55))
+    context.fillPath()
+    context.restoreGState()
+
+    if isFront {
+        // Frosted face: bright at the top, a touch of lavender at the bottom.
+        fill(context, path, gradient([color(0xFFFFFF), color(0xE9E6FF)]),
+             from: CGPoint(x: 0, y: rect.maxY), to: CGPoint(x: 0, y: rect.minY))
+        // Lines of "copied text".
+        let lineGradient = gradient([color(0x22D3EE), color(0x7C5CFF), color(0xE040FB)], [0, 0.55, 1])
+        for (index, width) in [262.0, 206, 236, 150].enumerated() {
+            let line = roundedRect(CGRect(x: 380, y: 600 - CGFloat(index) * 70, width: width, height: 30), 15)
+            if index == 0 {
+                fill(context, line, lineGradient, from: CGPoint(x: 380, y: 0), to: CGPoint(x: 642, y: 0))
+            } else {
+                context.addPath(line)
+                context.setFillColor(color(0x6B5CE7, 0.20))
+                context.fillPath()
+            }
+        }
+    } else {
+        // Glass: translucent with a bright rim.
+        fill(context, path, gradient([color(0xFFFFFF, 0.55), color(0xC7B8FF, 0.25)]),
+             from: CGPoint(x: 0, y: rect.maxY), to: CGPoint(x: 0, y: rect.minY))
+    }
+    stroke(context, path, width: 3, gradient([color(0xFFFFFF, 0.95), color(0xFFFFFF, 0.25)]),
+           from: CGPoint(x: 0, y: rect.maxY), to: CGPoint(x: 0, y: rect.minY))
+    context.restoreGState()
 }
 
 /// Draws on a 1024 × 1024 canvas (origin bottom left), scaled to `size`.
@@ -28,111 +110,104 @@ func drawIcon(size: Int) -> CGImage {
     context.scaleBy(x: CGFloat(size) / 1024, y: CGFloat(size) / 1024)
     context.interpolationQuality = .high
 
-    // Body: the standard macOS icon shape, 824 pt with a drop shadow.
-    let body = CGRect(x: 100, y: 100, width: 824, height: 824)
+    // Body: the standard macOS icon shape (824 pt) with a drop shadow.
+    let body = roundedRect(CGRect(x: 100, y: 100, width: 824, height: 824), 185)
     context.saveGState()
-    context.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: color(0x000000, 0.28))
-    context.addPath(roundedRect(body, 185))
-    context.setFillColor(color(0x3B5BFD))
+    context.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: color(0x000000, 0.35))
+    context.addPath(body)
+    context.setFillColor(color(0x140F3A))
     context.fillPath()
     context.restoreGState()
 
     context.saveGState()
-    context.addPath(roundedRect(body, 185))
+    context.addPath(body)
     context.clip()
+    // Deep night sky with colored glows.
     context.drawLinearGradient(
-        CGGradient(colorsSpace: nil, colors: [color(0x5AA2FF), color(0x3C55F0), color(0x5B2FD6)] as CFArray, locations: [0, 0.55, 1])!,
-        start: CGPoint(x: 300, y: 924), end: CGPoint(x: 724, y: 100),
-        options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+        gradient([color(0x2B1C6E), color(0x14113D), color(0x0A0B24)], [0, 0.55, 1]),
+        start: CGPoint(x: 512, y: 924), end: CGPoint(x: 512, y: 100), options: everywhere
     )
-    // Soft light from the top.
-    context.drawRadialGradient(
-        CGGradient(colorsSpace: nil, colors: [color(0xFFFFFF, 0.28), color(0xFFFFFF, 0)] as CFArray, locations: [0, 1])!,
-        startCenter: CGPoint(x: 420, y: 960), startRadius: 0,
-        endCenter: CGPoint(x: 420, y: 960), endRadius: 620, options: []
-    )
-    context.restoreGState()
+    glow(context, at: CGPoint(x: 200, y: 230), radius: 520, 0x06B6D4, 0.55)
+    glow(context, at: CGPoint(x: 860, y: 820), radius: 520, 0xD946EF, 0.50)
+    glow(context, at: CGPoint(x: 512, y: 980), radius: 420, 0x8B5CF6, 0.45)
 
-    // Clipboard board.
-    let board = CGRect(x: 292, y: 210, width: 440, height: 560)
+    // The history: older cards fanned behind the newest.
+    card(context, angle: 0.30, offset: CGPoint(x: -92, y: 46), opacity: 0.40, isFront: false)
+    card(context, angle: 0.15, offset: CGPoint(x: -48, y: 24), opacity: 0.65, isFront: false)
+    card(context, angle: 0, offset: .zero, opacity: 1, isFront: true)
+
+    // The arrow: sweeps from the front card back around the stack.
+    let center = CGPoint(x: 548, y: 500)
+    let radius: CGFloat = 330
+    let startAngle: CGFloat = -0.92
+    let endAngle: CGFloat = 1.32
+    let arc = CGMutablePath()
+    arc.addArc(center: center, radius: radius, startAngle: startAngle, endAngle: endAngle - 0.06, clockwise: false)
+    let arrowGradient = gradient([color(0xFDBA74), color(0xFB7185), color(0xF0ABFC)], [0, 0.5, 1])
+    let arrowFrom = CGPoint(x: 760, y: 160), arrowTo = CGPoint(x: 600, y: 820)
+
+    // Glow: a shadow only shows on a gradient stroke when drawn as a layer.
     context.saveGState()
-    context.setShadow(offset: CGSize(width: 0, height: -14), blur: 30, color: color(0x1A1060, 0.35))
-    context.addPath(roundedRect(board, 56))
-    context.setFillColor(color(0xFFFFFF))
-    context.fillPath()
+    context.setShadow(offset: .zero, blur: 44, color: color(0xFB7185, 0.9))
+    context.beginTransparencyLayer(auxiliaryInfo: nil)
+    stroke(context, arc, width: 46, arrowGradient, from: arrowFrom, to: arrowTo)
+    context.endTransparencyLayer()
     context.restoreGState()
 
-    // Clip at the top of the board.
-    let clip = CGRect(x: 412, y: 718, width: 200, height: 92)
-    context.addPath(roundedRect(clip, 30))
-    context.setFillColor(color(0x2B2F7A))
-    context.fillPath()
-    context.addPath(roundedRect(CGRect(x: 472, y: 776, width: 80, height: 22), 11))
-    context.setFillColor(color(0x8FA2FF))
-    context.fillPath()
-
-    // Lines of text on the board.
-    for (index, width) in [300.0, 250, 280, 170].enumerated() {
-        let y = 616 - CGFloat(index) * 78
-        context.addPath(roundedRect(CGRect(x: 354, y: y, width: width, height: 30), 15))
-        context.setFillColor(index == 0 ? color(0x4C63F5) : color(0xC9D2FF))
-        context.fillPath()
-    }
-
-    // "Back" badge: a circular arrow, bottom right.
-    let center = CGPoint(x: 706, y: 262)
-    context.saveGState()
-    context.setShadow(offset: CGSize(width: 0, height: -8), blur: 18, color: color(0x1A1060, 0.35))
-    context.addEllipse(in: CGRect(x: center.x - 126, y: center.y - 126, width: 252, height: 252))
-    context.setFillColor(color(0xFF7A45))
-    context.fillPath()
-    context.restoreGState()
-    context.addEllipse(in: CGRect(x: center.x - 126, y: center.y - 126, width: 252, height: 252))
-    context.clip()
-    context.drawLinearGradient(
-        CGGradient(colorsSpace: nil, colors: [color(0xFFA15C), color(0xFF5E3A)] as CFArray, locations: [0, 1])!,
-        start: CGPoint(x: center.x, y: center.y + 126), end: CGPoint(x: center.x, y: center.y - 126), options: []
-    )
-    context.resetClip()
-
-    // Arrow: three quarters of a circle running counterclockwise ("back"),
-    // with its head aimed along the curve.
-    let radius: CGFloat = 60
-    let startAngle = -CGFloat.pi * 0.30
-    let endAngle = CGFloat.pi * 1.05
-    context.setStrokeColor(color(0xFFFFFF))
-    context.setLineWidth(28)
-    context.setLineCap(.round)
-    context.addArc(center: center, radius: radius, startAngle: startAngle, endAngle: endAngle - 0.25, clockwise: false)
-    context.strokePath()
-
+    // Arrow head, aimed along the curve.
     let end = CGPoint(x: center.x + radius * cos(endAngle), y: center.y + radius * sin(endAngle))
-    let tangent = CGPoint(x: -sin(endAngle), y: cos(endAngle))   // direction of travel
-    let normal = CGPoint(x: cos(endAngle), y: sin(endAngle))     // away from the center
-    let tip = CGPoint(x: end.x + tangent.x * 40, y: end.y + tangent.y * 40)
-    let back = CGPoint(x: end.x - tangent.x * 10, y: end.y - tangent.y * 10)
-    context.move(to: tip)
-    context.addLine(to: CGPoint(x: back.x + normal.x * 40, y: back.y + normal.y * 40))
-    context.addLine(to: CGPoint(x: back.x - normal.x * 40, y: back.y - normal.y * 40))
-    context.closePath()
-    context.setFillColor(color(0xFFFFFF))
-    context.setLineJoin(.round)
-    context.setLineWidth(8)
-    context.drawPath(using: .fillStroke)
+    let tangent = CGPoint(x: -sin(endAngle), y: cos(endAngle))
+    let normal = CGPoint(x: cos(endAngle), y: sin(endAngle))
+    let tip = CGPoint(x: end.x + tangent.x * 64, y: end.y + tangent.y * 64)
+    let back = CGPoint(x: end.x - tangent.x * 24, y: end.y - tangent.y * 24)
+    let head = CGMutablePath()
+    head.move(to: tip)
+    head.addLine(to: CGPoint(x: back.x + normal.x * 62, y: back.y + normal.y * 62))
+    head.addLine(to: CGPoint(x: back.x - normal.x * 62, y: back.y - normal.y * 62))
+    head.closeSubpath()
+    context.saveGState()
+    context.setShadow(offset: .zero, blur: 30, color: color(0xF0ABFC, 0.8))
+    context.addPath(head)
+    context.setFillColor(color(0xF0ABFC))
+    context.fillPath()
+    context.restoreGState()
+    let rounded = head.copy(strokingWithWidth: 14, lineCap: .round, lineJoin: .round, miterLimit: 10)
+    context.addPath(head)
+    context.addPath(rounded)
+    context.setFillColor(color(0xF5B8FD))
+    context.fillPath()
 
+    // A faint glass sheen across the top.
+    context.drawLinearGradient(
+        gradient([color(0xFFFFFF, 0.16), color(0xFFFFFF, 0)]),
+        start: CGPoint(x: 512, y: 924), end: CGPoint(x: 512, y: 640), options: []
+    )
+    context.restoreGState()
+
+    // Hairline rim, so it holds up on dark backgrounds.
+    stroke(context, body, width: 3, gradient([color(0xFFFFFF, 0.30), color(0xFFFFFF, 0.06)]),
+           from: CGPoint(x: 512, y: 924), to: CGPoint(x: 512, y: 100))
     return context.makeImage()!
 }
 
+func write(_ image: CGImage, to url: URL) {
+    let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)!
+    CGImageDestinationAddImage(destination, image, nil)
+    CGImageDestinationFinalize(destination)
+}
+
+if arguments.count > 1 {
+    write(drawIcon(size: 1024), to: URL(fileURLWithPath: arguments[1]))
+    print("Wrote preview to \(arguments[1])")
+    exit(0)
+}
+
+try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
 var images: [[String: String]] = []
 for points in [16, 32, 128, 256, 512] {
     for scale in [1, 2] {
-        let pixels = points * scale
         let name = "icon_\(points)x\(points)\(scale == 2 ? "@2x" : "").png"
-        let destination = CGImageDestinationCreateWithURL(
-            output.appendingPathComponent(name) as CFURL, UTType.png.identifier as CFString, 1, nil
-        )!
-        CGImageDestinationAddImage(destination, drawIcon(size: pixels), nil)
-        CGImageDestinationFinalize(destination)
+        write(drawIcon(size: points * scale), to: output.appendingPathComponent(name))
         images.append(["idiom": "mac", "size": "\(points)x\(points)", "scale": "\(scale)x", "filename": name])
     }
 }

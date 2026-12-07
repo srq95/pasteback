@@ -35,13 +35,16 @@ struct PasteBackApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra("PasteBack", systemImage: "list.clipboard") {
+        MenuBarExtra {
             MenuBarView(
                 history: history,
                 watcher: watcher,
                 onShowPanel: { panel.show() },
                 onCopy: { item in history.content(of: item).map { watcher.write($0) } }
             )
+        }
+        label: {
+            MenuBarLabel(watcher: watcher)
         }
         .menuBarExtraStyle(.window)
 
@@ -62,5 +65,14 @@ struct PasteBackApp: App {
             // An in-memory container only fails if the model itself is broken.
             return try! HistoryStore.makeContainer(inMemory: true)
         }
+    }
+}
+
+/// The menu bar icon; shows a pause sign while recording is paused.
+private struct MenuBarLabel: View {
+    let watcher: ClipboardWatcher
+
+    var body: some View {
+        Image(nsImage: MenuBarIcon.image(paused: watcher.isPaused))
     }
 }

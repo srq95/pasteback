@@ -99,8 +99,9 @@ struct HistoryPanelView: View {
 
     private var emptyState: some View {
         VStack(spacing: 10) {
-            Image(systemName: "list.clipboard")
-                .font(.system(size: 30, weight: .light))
+            Image(nsImage: MenuBarIcon.image(paused: false))
+                .resizable()
+                .frame(width: 40, height: 38)
                 .foregroundStyle(.tertiary)
             Text("Nothing copied yet")
                 .font(.system(size: 13, weight: .semibold))

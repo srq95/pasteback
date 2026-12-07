@@ -42,14 +42,10 @@ struct MenuBarView: View {
 
     private var header: some View {
         HStack(spacing: 11) {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(LinearGradient(colors: [.accentColor.opacity(0.85), .accentColor], startPoint: .top, endPoint: .bottom))
-                .frame(width: 32, height: 32)
-                .overlay {
-                    Image(systemName: "list.clipboard.fill")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white)
-                }
+            Image(nsImage: NSApplication.shared.applicationIconImage)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 36, height: 36)
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 1) {
@@ -120,8 +116,9 @@ struct MenuBarView: View {
 
     private var emptyState: some View {
         VStack(spacing: 6) {
-            Image(systemName: "doc.on.clipboard")
-                .font(.system(size: 22, weight: .light))
+            Image(nsImage: MenuBarIcon.image(paused: false))
+                .resizable()
+                .frame(width: 30, height: 28)
                 .foregroundStyle(.tertiary)
             Text("Things you copy will appear here.")
                 .font(.system(size: 12))

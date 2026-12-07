@@ -347,15 +347,11 @@ private struct AboutTab: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(LinearGradient(colors: [.accentColor.opacity(0.8), .accentColor], startPoint: .top, endPoint: .bottom))
-                .frame(width: 72, height: 72)
-                .overlay {
-                    Image(systemName: "list.clipboard.fill")
-                        .font(.system(size: 32, weight: .semibold))
-                        .foregroundStyle(.white)
-                }
-                .shadow(color: .accentColor.opacity(0.3), radius: 10, y: 4)
+            Image(nsImage: NSApplication.shared.applicationIconImage)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 112, height: 112)
+                .accessibilityHidden(true)
 
             VStack(spacing: 4) {
                 Text("PasteBack").font(.system(size: 20, weight: .semibold))
