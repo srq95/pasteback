@@ -35,7 +35,27 @@ struct MenuBarView: View {
             footer
         }
         .frame(width: 340)
+        .fixedSize(horizontal: false, vertical: true)
+        // The dropdown's window doesn't follow its content on its own: after
+        // Clear, or with only a few items, it would keep its old height and
+        // leave an empty, shadowed area. Fit it whenever the content changes.
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+            contentHeight = height
+            fitWindow()
+        }
+        .background(WindowAccessor { found in
+            window = found
+            fitWindow()
+        })
         .onAppear { openedAt = .now }
+    }
+
+    @State private var window: NSWindow?
+    @State private var contentHeight: CGFloat = 0
+
+    private func fitWindow() {
+        guard let window, contentHeight > 0 else { return }
+        WindowFit.fit(window, contentHeight: contentHeight)
     }
 
     // MARK: Header
@@ -65,12 +85,12 @@ struct MenuBarView: View {
             Spacer()
 
             Toggle(isOn: Binding(get: { !watcher.isPaused }, set: { watcher.isPaused = !$0 })) {
-                Text("Record copies")
+                Text("Save new copies")
             }
             .toggleStyle(.switch)
             .controlSize(.mini)
             .labelsHidden()
-            .help(watcher.isPaused ? "Resume recording copies" : "Pause recording copies")
+            .help(watcher.isPaused ? "Resume saving copies" : "Pause: new copies won't be saved")
         }
         .padding(.horizontal, 16)
         .padding(.top, 15)
@@ -78,9 +98,9 @@ struct MenuBarView: View {
     }
 
     private var statusText: String {
-        if watcher.isPaused { return "Paused · copies aren't saved" }
+        if watcher.isPaused { return "Paused · new copies aren't saved" }
         let count = history.items.count
-        return count == 1 ? "Recording · 1 item" : "Recording · \(count) items"
+        return count == 1 ? "1 item" : "\(count) items"
     }
 
     @ViewBuilder

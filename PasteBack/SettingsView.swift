@@ -71,12 +71,7 @@ struct SettingsView: View {
     /// in place.
     private func fitWindow() {
         guard let window, contentHeight > 0, visibleHeight > 0 else { return }
-        let delta = fittedHeight - visibleHeight
-        guard abs(delta) > 1 else { return }
-        var frame = window.frame
-        frame.origin.y -= delta
-        frame.size.height += delta
-        window.setFrame(frame, display: true, animate: true)
+        WindowFit.resize(window, by: fittedHeight - visibleHeight, animate: true)
     }
 
     @ViewBuilder
@@ -163,7 +158,7 @@ private struct GeneralTab: View {
         Form {
             Section {
                 Toggle(isOn: $launchAtLogin) {
-                    SettingLabel("Open at login", detail: "Start PasteBack when you log in, so your history is always recording.", symbol: "power", color: .gray)
+                    SettingLabel("Open at login", detail: "Start PasteBack when you log in, so your copies are always there.", symbol: "power", color: .gray)
                 }
                 .onChange(of: launchAtLogin) { _, enabled in setLaunchAtLogin(enabled) }
 
@@ -486,7 +481,7 @@ private struct ExcludedAppsSection: View {
     var body: some View {
         Section {
             if excluded.ids.isEmpty {
-                Text("No apps excluded. Copies from every app are recorded.")
+                Text("No apps excluded. Copies from every app are saved.")
                     .foregroundStyle(.secondary)
             }
             ForEach(excluded.ids, id: \.self) { id in
@@ -502,7 +497,7 @@ private struct ExcludedAppsSection: View {
                             .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
-                    .help("Record copies from this app again")
+                    .help("Save copies from this app again")
                     .accessibilityLabel("Stop excluding \(SourceApps.info(for: id)?.name ?? id)")
                 }
             }
@@ -527,7 +522,7 @@ private struct ExcludedAppsSection: View {
                 }
             }
         } header: {
-            Text("Never record copies from")
+            Text("Never save copies from")
         } footer: {
             Text("Useful for password managers, banking apps, or anything private.")
                 .foregroundStyle(.secondary)
@@ -629,19 +624,6 @@ private struct ForgetSection: View {
                 Text("Also applies after logging out, a power cut or a forced restart.")
                     .foregroundStyle(.secondary)
             }
-        }
-    }
-}
-
-/// Hands over the window a view is in.
-private struct WindowAccessor: NSViewRepresentable {
-    let found: (NSWindow) -> Void
-
-    func makeNSView(context: Context) -> NSView { NSView() }
-
-    func updateNSView(_ view: NSView, context: Context) {
-        DispatchQueue.main.async {
-            if let window = view.window { found(window) }
         }
     }
 }

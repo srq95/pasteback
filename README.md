@@ -16,7 +16,7 @@ one to paste it into the app you're using.
 - **⌘⌫** deletes an item; deleted text is also erased from disk
 - Shows which app each copy came from
 - Liquid Glass look on macOS 26 and later, or a calmer Classic look
-- Pause recording from the menu bar, for example while handling passwords
+- Pause saving from the menu bar, for example while handling passwords
 - Skips passwords that password managers mark as concealed; history stays
   on your Mac and out of backups
 - Type to search; ⌘Y previews an item in full
