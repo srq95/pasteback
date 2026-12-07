@@ -4,12 +4,15 @@ import Testing
 
 /// Each test uses its own private pasteboard, so the real clipboard is never touched.
 @MainActor
-struct ClipboardWatcherTests {
+final class ClipboardWatcherTests {
     let pasteboard = NSPasteboard.withUniqueName()
-    let watcher: ClipboardWatcher
+    var captured: [String] = []
+    lazy var watcher = ClipboardWatcher(pasteboard: pasteboard) { [unowned self] text in
+        self.captured.append(text)
+    }
 
     init() {
-        watcher = ClipboardWatcher(pasteboard: pasteboard)
+        _ = watcher // start watching before the test copies anything
     }
 
     @Test func ignoresWhatWasAlreadyOnTheClipboardAtLaunch() {
@@ -17,19 +20,17 @@ struct ClipboardWatcherTests {
         pasteboard.clearContents()
         pasteboard.setString("old", forType: .string)
 
-        let watcher = ClipboardWatcher(pasteboard: pasteboard)
+        let watcher = ClipboardWatcher(pasteboard: pasteboard) { self.captured.append($0) }
         watcher.poll()
 
-        #expect(watcher.latestText == nil)
-        #expect(watcher.capturedCount == 0)
+        #expect(captured.isEmpty)
     }
 
     @Test func capturesNewlyCopiedText() {
         copy("hello")
         watcher.poll()
 
-        #expect(watcher.latestText == "hello")
-        #expect(watcher.capturedCount == 1)
+        #expect(captured == ["hello"])
     }
 
     @Test func doesNotCaptureTheSameChangeTwice() {
@@ -37,7 +38,7 @@ struct ClipboardWatcherTests {
         watcher.poll()
         watcher.poll()
 
-        #expect(watcher.capturedCount == 1)
+        #expect(captured == ["hello"])
     }
 
     @Test func capturesEachNewCopy() {
@@ -46,8 +47,27 @@ struct ClipboardWatcherTests {
         copy("two")
         watcher.poll()
 
-        #expect(watcher.latestText == "two")
-        #expect(watcher.capturedCount == 2)
+        #expect(captured == ["one", "two"])
+    }
+
+    /// An app clears the clipboard, then writes to it. If we look in between,
+    /// we must look again rather than miss the copy.
+    @Test func catchesACopyThatWasStillBeingWritten() {
+        pasteboard.clearContents()
+        watcher.poll()
+        pasteboard.setString("late", forType: .string)
+        watcher.poll()
+
+        #expect(captured == ["late"])
+    }
+
+    @Test func givesUpOnAClipboardThatStaysEmpty() {
+        pasteboard.clearContents()
+        for _ in 0..<20 { watcher.poll() }
+        pasteboard.setString("late", forType: .string)
+        watcher.poll()
+
+        #expect(captured.isEmpty)
     }
 
     @Test(arguments: [
@@ -62,8 +82,7 @@ struct ClipboardWatcherTests {
         pasteboard.setString("", forType: NSPasteboard.PasteboardType(marker))
         watcher.poll()
 
-        #expect(watcher.latestText == nil)
-        #expect(watcher.capturedCount == 0)
+        #expect(captured.isEmpty)
     }
 
     @Test func ignoresCopiesWithoutText() {
@@ -71,8 +90,7 @@ struct ClipboardWatcherTests {
         pasteboard.setData(Data([0x89, 0x50, 0x4E, 0x47]), forType: .png)
         watcher.poll()
 
-        #expect(watcher.latestText == nil)
-        #expect(watcher.capturedCount == 0)
+        #expect(captured.isEmpty)
     }
 
     private func copy(_ text: String) {

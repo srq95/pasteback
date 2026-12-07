@@ -4,7 +4,7 @@ A clipboard history for macOS that works like Windows' **Win+V**. Press
 **Ctrl+Cmd+V** to open a list of recent copies at the mouse cursor, then pick
 one to paste it into the app you're using.
 
-> **Status:** early development (step 1 of 6: watches the clipboard). See [docs/plan.md](docs/plan.md).
+> **Status:** early development (step 2 of 6: saved history in the menu bar). See [docs/plan.md](docs/plan.md).
 
 ## Planned features
 

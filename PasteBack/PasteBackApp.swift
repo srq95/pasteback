@@ -1,17 +1,31 @@
+import OSLog
+import SwiftData
 import SwiftUI
 
 @main
 struct PasteBackApp: App {
-    @State private var watcher = ClipboardWatcher(autoStart: true)
+    @State private var history: HistoryStore
+    private let watcher: ClipboardWatcher
+
+    init() {
+        let history = HistoryStore(container: Self.makeContainer())
+        let watcher = ClipboardWatcher { history.add($0) }
+        watcher.start()
+        _history = State(initialValue: history)
+        self.watcher = watcher
+    }
 
     var body: some Scene {
         MenuBarExtra("PasteBack", systemImage: "list.clipboard") {
-            if let text = watcher.latestText {
-                Text("Last copied: \(text.menuPreview)")
-            } else {
+            if history.items.isEmpty {
                 Text("Nothing copied yet")
+            } else {
+                ForEach(history.items) { item in
+                    Button(item.text.menuPreview) { history.copy(item) }
+                }
+                Divider()
+                Button("Clear History") { history.clear() }
             }
-            Text("Copies seen: \(watcher.capturedCount)")
 
             Divider()
 
@@ -19,6 +33,19 @@ struct PasteBackApp: App {
                 NSApplication.shared.terminate(nil)
             }
             .keyboardShortcut("q")
+        }
+    }
+
+    /// Falls back to an in-memory history if the saved one can't be opened,
+    /// so the app still works (it just forgets on quit).
+    private static func makeContainer() -> ModelContainer {
+        do {
+            return try HistoryStore.makeContainer()
+        } catch {
+            Logger(subsystem: "io.github.srq95.pasteback", category: "history")
+                .error("Couldn't open saved history, using a temporary one: \(error.localizedDescription)")
+            // An in-memory container only fails if the model itself is broken.
+            return try! HistoryStore.makeContainer(inMemory: true)
         }
     }
 }
