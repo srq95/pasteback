@@ -12,6 +12,7 @@ struct PasteBackApp: App {
     private let forgetting: ForgetScheduler
     private let panel: PanelController
     private let settings: SettingsWindowController
+    private let updates: Updates
 
     init() {
         // A menu bar app has no windows most of the time, which makes macOS
@@ -19,6 +20,9 @@ struct PasteBackApp: App {
         // PasteBack must keep running to save your copies.
         ProcessInfo.processInfo.disableAutomaticTermination("PasteBack watches the clipboard")
         Preference.registerDefaults()
+        let updates = Updates()
+        Updates.shared = updates
+        self.updates = updates
         UserDefaults.standard.register(defaults: [
             HistoryStore.limitKey: HistoryStore.defaultLimit,
             ForgetWhen.storageKey: ForgetWhen.default.rawValue,
@@ -54,7 +58,8 @@ struct PasteBackApp: App {
                 watcher: watcher,
                 onShowPanel: { panel.show() },
                 onCopy: { item in history.content(of: item).map { watcher.write($0) } },
-                onOpenSettings: { settings.show() }
+                onOpenSettings: { settings.show() },
+                onCheckForUpdates: { updates.checkForUpdates() }
             )
         }
         label: {

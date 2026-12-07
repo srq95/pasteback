@@ -177,6 +177,7 @@ private struct GeneralTab: View {
     @AppStorage(Preference.pasteDirectly) private var pasteDirectly = true
     @AppStorage(Preference.showInMenuBar) private var showInMenuBar = true
     @AppStorage(Preference.saveMemoryWhenIdle) private var saveMemoryWhenIdle = true
+    @State private var checkForUpdates = Updates.shared?.checksAutomatically ?? true
     @AppStorage(HistoryStore.limitKey) private var limit = HistoryStore.defaultLimit
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
@@ -205,6 +206,14 @@ private struct GeneralTab: View {
                         symbol: "menubar.rectangle", color: .blue
                     )
                 }
+                Toggle(isOn: $checkForUpdates) {
+                    SettingLabel(
+                        "Check for updates automatically",
+                        detail: "Once a day. You choose whether to install.",
+                        symbol: "arrow.down.circle", color: .indigo
+                    )
+                }
+                .onChange(of: checkForUpdates) { _, on in Updates.shared?.checksAutomatically = on }
                 Toggle(isOn: $saveMemoryWhenIdle) {
                     SettingLabel(
                         "Save memory when idle",
@@ -395,6 +404,9 @@ private struct AboutTab: View {
                 Text("PasteBack").font(.system(size: 20, weight: .semibold))
                 Text("Version \(version)").foregroundStyle(.secondary)
             }
+
+            Button("Check for Updates…") { Updates.shared?.checkForUpdates() }
+                .controlSize(.large)
 
             Text("Your clipboard history, a shortcut away.\nFree and open source under the MIT License.")
                 .multilineTextAlignment(.center)
