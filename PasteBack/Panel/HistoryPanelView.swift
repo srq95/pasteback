@@ -236,13 +236,19 @@ private struct HistoryRow: View {
                 .foregroundStyle(isSelected ? AnyShapeStyle(.white) : (kind == .link ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.primary)))
         case .image:
             if let url = history.thumbnailURL(of: item), let preview = Thumbnails.preview(at: url) {
-                Image(nsImage: preview)
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fit)
-                    .frame(maxWidth: 220, maxHeight: 84, alignment: .leading)
-                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(.primary.opacity(0.12), lineWidth: 0.5))
+                // The full width of the row at a fixed height, cropped to fill;
+                // ⌘Y shows the whole image.
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 96)
+                    .overlay {
+                        Image(nsImage: preview)
+                            .resizable()
+                            .interpolation(.high)
+                            .aspectRatio(contentMode: .fill)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.primary.opacity(0.12), lineWidth: 0.5))
             } else {
                 Text("Image").font(.system(size: 13))
             }

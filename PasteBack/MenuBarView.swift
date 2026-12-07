@@ -209,7 +209,9 @@ private struct MenuRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                icon.frame(width: 20, height: 20)
+                icon
+                    .frame(width: 20, height: 20)
+                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous)) // keep image thumbnails inside
 
                 Group {
                     switch item.kind {
