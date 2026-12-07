@@ -33,21 +33,51 @@ struct SettingsView: View {
 
             Divider()
 
-            // Short tabs keep their natural height; taller ones scroll, so the
-            // window never grows past `maxContentHeight`.
-            ViewThatFits(in: .vertical) {
+            // The window fits each tab's content, up to `maxContentHeight`;
+            // anything taller scrolls. It can also be dragged shorter.
+            ScrollView {
                 tabContent
-                ScrollView { tabContent }
-                    .scrollIndicators(.automatic)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
-            .frame(maxWidth: .infinity, maxHeight: Self.maxContentHeight, alignment: .top)
+            .scrollBounceBehavior(.basedOnSize)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { visibleHeight = $0 }
+            .frame(
+                minHeight: Self.minContentHeight,
+                idealHeight: fittedHeight,
+                maxHeight: Self.maxContentHeight
+            )
         }
+        .background(WindowAccessor { window = $0 })
+        .onChange(of: tab) { _, _ in fitWindow() }
+        .onChange(of: contentHeight) { _, _ in fitWindow() }
         .frame(width: 540)
         .navigationTitle(tab.title)
     }
 
-    /// Fits on a 13-inch laptop screen with room to spare.
-    static let maxContentHeight: CGFloat = 520
+    /// Tallest the content area gets: fits a 13-inch laptop screen.
+    static let maxContentHeight: CGFloat = 640
+    /// Shortest you can drag it to.
+    static let minContentHeight: CGFloat = 180
+
+    @State private var contentHeight: CGFloat = 0
+    @State private var visibleHeight: CGFloat = 0
+    @State private var window: NSWindow?
+
+    private var fittedHeight: CGFloat {
+        min(max(contentHeight, Self.minContentHeight), Self.maxContentHeight)
+    }
+
+    /// Grows or shrinks the window to fit the open tab, keeping its top edge
+    /// in place.
+    private func fitWindow() {
+        guard let window, contentHeight > 0, visibleHeight > 0 else { return }
+        let delta = fittedHeight - visibleHeight
+        guard abs(delta) > 1 else { return }
+        var frame = window.frame
+        frame.origin.y -= delta
+        frame.size.height += delta
+        window.setFrame(frame, display: true, animate: true)
+    }
 
     @ViewBuilder
     private var tabContent: some View {
@@ -603,6 +633,19 @@ private struct ForgetSection: View {
                 Text("Also applies after logging out, a power cut or a forced restart.")
                     .foregroundStyle(.secondary)
             }
+        }
+    }
+}
+
+/// Hands over the window a view is in.
+private struct WindowAccessor: NSViewRepresentable {
+    let found: (NSWindow) -> Void
+
+    func makeNSView(context: Context) -> NSView { NSView() }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        DispatchQueue.main.async {
+            if let window = view.window { found(window) }
         }
     }
 }
