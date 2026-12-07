@@ -8,7 +8,7 @@
   <meta property="og:title" content="PasteBack: clipboard history for your Mac">
   <meta property="og:description" content="Copy now. Paste anything later. Free and open source.">
   <meta property="og:image" content="https://srq95.github.io/pasteback/screenshots/preview.jpg">
-  <meta name="theme-color" content="#120D33">
+  <meta name="theme-color" content="#0F1238">
   <link rel="icon" href="assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -104,13 +104,13 @@
     <section class="shortcut" id="shortcut" aria-labelledby="shortcut-title">
       <header class="section-head reveal">
         <h2 id="shortcut-title">One shortcut, from any app</h2>
-        <p>Watch it, then try it: arrow keys to choose, Return to paste into the note, or type to search.</p>
+        <p>Works in every app, right where you're typing.</p>
       </header>
 
       <div class="keys reveal" id="keys">
-        <button class="key" type="button" data-tip="Control" aria-label="Press Control Command V">⌃</button>
-        <button class="key" type="button" data-tip="Command" aria-label="Press Control Command V">⌘</button>
-        <button class="key" type="button" data-tip="V opens PasteBack" aria-label="Press Control Command V">V</button>
+        <button class="key" type="button" data-tip="Replay ⌃⌘V" aria-label="Replay the shortcut">⌃</button>
+        <button class="key" type="button" data-tip="Replay ⌃⌘V" aria-label="Replay the shortcut">⌘</button>
+        <button class="key" type="button" data-tip="Replay ⌃⌘V" aria-label="Replay the shortcut">V</button>
       </div>
 
       <div class="desktop reveal" id="demo" tabindex="0" aria-label="A working demo of PasteBack on a Mac desktop. Use the up and down arrows to choose, Return to paste into the note, or type to search.">
@@ -143,7 +143,6 @@
           </div>
         </div>
       </div>
-      <p class="demo-hint reveal"><button class="link" type="button" id="replay">Play the shortcut again</button></p>
     </section>
 
     <!-- ============ Features ============ -->
@@ -176,9 +175,9 @@
 
         <article class="tile t-pin reveal">
           <div class="art art-pin" aria-hidden="true">
-            <div class="mini-row pinned"><i class="g notes"></i><span></span><b class="pin"></b></div>
-            <div class="mini-row"><i class="g msg"></i><span></span></div>
-            <div class="mini-row"><i class="g safari"></i><span></span></div>
+            <div class="mini-row p-a"><i class="g msg"></i><span></span></div>
+            <div class="mini-row p-b"><i class="g safari"></i><span></span></div>
+            <div class="mini-row p-c"><i class="g notes"></i><span></span><b class="pin"></b></div>
           </div>
           <h3>Pin what you reuse</h3>
           <p><kbd>⌘P</kbd> keeps an item at the top, even after you clear.</p>
@@ -219,7 +218,7 @@
     <section class="tour" id="tour" aria-labelledby="tour-title">
       <header class="section-head reveal">
         <h2 id="tour-title">See it in action</h2>
-        <p>Real screenshots, taken with sample data.</p>
+        <p>Real screenshots of PasteBack on macOS.</p>
       </header>
 
       <div class="shots">
@@ -262,7 +261,7 @@
     <section class="install" id="install" aria-labelledby="install-title">
       <header class="section-head reveal">
         <h2 id="install-title">Install in a minute</h2>
-        <p>PasteBack is free, so it isn't notarized by Apple. macOS asks you to confirm it once.</p>
+        <p>Free and open source, so it isn't notarized by Apple. macOS asks once.</p>
       </header>
 
       <ol class="steps" id="steps">

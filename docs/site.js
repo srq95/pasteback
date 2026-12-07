@@ -313,7 +313,6 @@ keysObserver.observe(demo);
 window.addEventListener("scroll", () => {
   if (!played && demo.getBoundingClientRect().top < innerHeight * 0.7) playOnce();
 }, { passive: true });
-document.getElementById("replay").addEventListener("click", pressKeys);
 keys.forEach((key) => key.addEventListener("click", pressKeys));
 
 demo.addEventListener("keydown", (event) => {

@@ -1,8 +1,8 @@
 /* PasteBack site: "Rewind". The night sky, glass cards and glowing arrow of
    the app icon. One container for every section; section heads centered. */
 :root {
-  --night: #120D33;
-  --deep: #0B0824;
+  --night: #0F1238;
+  --deep: #080A22;
   --tide: #2DD4BF;
   --indigo: #4F46E5;
   --blue: #2563EB;
@@ -71,11 +71,11 @@ kbd {
 
 /* ---------- The sky ---------- */
 
-.sky { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(180deg, #1B1450 0%, var(--night) 35%, var(--deep) 100%); }
+.sky { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(180deg, #161A52 0%, #0F1238 35%, #080A22 100%); }
 .aurora { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .55; }
-.a1 { width: 60vmax; height: 50vmax; left: -15vmax; bottom: -20vmax; background: #0EA5B7; animation: drift1 26s ease-in-out infinite alternate; }
-.a2 { width: 55vmax; height: 45vmax; right: -18vmax; top: -18vmax; background: #C026D3; opacity: .42; animation: drift2 30s ease-in-out infinite alternate; }
-.a3 { width: 40vmax; height: 30vmax; left: 30vw; top: -12vmax; background: #7C3AED; opacity: .45; animation: drift3 22s ease-in-out infinite alternate; }
+.a1 { width: 60vmax; height: 50vmax; left: -15vmax; bottom: -20vmax; background: #0891B2; animation: drift1 26s ease-in-out infinite alternate; }
+.a2 { width: 55vmax; height: 45vmax; right: -18vmax; top: -18vmax; background: #2563EB; opacity: .4; animation: drift2 30s ease-in-out infinite alternate; }
+.a3 { width: 40vmax; height: 30vmax; left: 30vw; top: -12vmax; background: #4F46E5; opacity: .42; animation: drift3 22s ease-in-out infinite alternate; }
 @keyframes drift1 { to { transform: translate(12vmax, -8vmax) scale(1.1); } }
 @keyframes drift2 { to { transform: translate(-10vmax, 10vmax) scale(.9); } }
 @keyframes drift3 { to { transform: translate(-14vmax, 6vmax) scale(1.15); } }
@@ -285,7 +285,6 @@ main > section { padding-block: var(--section) 0; }
 .row .rk { font: 600 .68rem/1 var(--body); color: var(--faint); border: 1px solid rgba(255,255,255,.2); border-radius: 5px; padding: 3px 5px; }
 .row[aria-selected="true"] .rk { color: #fff; border-color: rgba(255,255,255,.45); }
 .panel-foot { display: flex; gap: 16px; padding: 10px 16px 12px; border-top: 1px solid var(--line); font-size: .74rem; color: var(--faint); }
-.demo-hint { margin-top: 1.5rem; text-align: center; color: var(--mist); }
 
 /* ---------- Feature tiles ---------- */
 
@@ -312,7 +311,7 @@ main > section { padding-block: var(--section) 0; }
 @keyframes type { 0%, 8% { content: ""; } 12% { content: "i"; } 16% { content: "in"; } 20% { content: "inv"; } 24% { content: "invo"; } 28% { content: "invoi"; } 32% { content: "invoic"; } 36%, 84% { content: "invoice"; } 88%, 100% { content: ""; } }
 .mini-caret { width: 2px; height: 18px; margin-left: 2px; background: var(--cyan); animation: blink 1s steps(1) infinite; }
 .art-search .fades { animation: filter 6s var(--ease) infinite; }
-@keyframes filter { 0%, 30% { opacity: 1; height: 44px; } 40%, 84% { opacity: 0; height: 0; padding: 0; margin-top: -8px; border-width: 0; } 92%, 100% { opacity: 1; height: 44px; } }
+@keyframes filter { 0%, 30% { opacity: 1; transform: none; } 40%, 84% { opacity: 0; transform: translateX(14px); } 92%, 100% { opacity: 1; transform: none; } }
 .art-search .r1 { animation: hilite 6s infinite; }
 @keyframes hilite { 0%, 38% { background: rgba(255,255,255,.06); } 44%, 84% { background: var(--accent); } 92% { background: rgba(255,255,255,.06); } }
 
@@ -322,10 +321,16 @@ main > section { padding-block: var(--section) 0; }
 .art-media .chip .g { width: 20px; height: 20px; }
 @keyframes float { 50% { transform: translateY(-8px); } }
 
-.art-pin .pinned { animation: rise 5s var(--ease) infinite; position: relative; z-index: 1; }
-.pin { margin-left: auto; width: 12px; height: 12px; border-radius: 50% 50% 50% 0; background: var(--ember); transform: rotate(-45deg); animation: pinDrop 5s var(--ease) infinite; }
-@keyframes rise { 0%, 20% { transform: translateY(104px); background: rgba(255,255,255,.06); } 38%, 88% { transform: none; background: rgba(129,140,248,.2); } 100% { transform: translateY(104px); } }
-@keyframes pinDrop { 0%, 24% { opacity: 0; transform: rotate(-45deg) translateY(-12px); } 34%, 88% { opacity: 1; transform: rotate(-45deg); } 100% { opacity: 0; } }
+.art-pin { display: block; position: relative; height: 148px; margin: auto 0; }
+.art-pin .mini-row { position: absolute; left: 4px; right: 4px; }
+.p-a { animation: pinA 6s var(--ease) infinite; }
+.p-b { animation: pinB 6s var(--ease) infinite; }
+.p-c { animation: pinC 6s var(--ease) infinite; z-index: 1; }
+@keyframes pinA { 0%, 30% { top: 0; } 45%, 88% { top: 52px; } 98%, 100% { top: 0; } }
+@keyframes pinB { 0%, 30% { top: 52px; } 45%, 88% { top: 104px; } 98%, 100% { top: 52px; } }
+@keyframes pinC { 0%, 30% { top: 104px; background: rgba(255,255,255,.06); } 45%, 88% { top: 0; background: rgba(129,140,248,.22); } 98%, 100% { top: 104px; background: rgba(255,255,255,.06); } }
+.pin { margin-left: auto; width: 12px; height: 12px; border-radius: 50% 50% 50% 0; background: var(--ember); transform: rotate(-45deg); animation: pinDrop 6s var(--ease) infinite; }
+@keyframes pinDrop { 0%, 10% { opacity: 0; transform: rotate(-45deg) translate(-6px, -14px); } 20%, 88% { opacity: 1; transform: rotate(-45deg); } 96%, 100% { opacity: 0; } }
 
 .art-preview { grid-template-columns: 1fr 1.25fr; align-items: center; gap: 14px; }
 .mini-panel { display: grid; gap: 7px; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.08); }
@@ -372,10 +377,8 @@ main > section { padding-block: var(--section) 0; }
 .shot-main .shot-frame { flex: none; aspect-ratio: 972 / 612; }
 .shot-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .8s var(--ease); }
 /* Only the top of the others: the search bar and the first results. */
-.shot-search img { object-position: 50% 14%; transform-origin: 50% 14%; transform: scale(1.35); }
-.shot-menu img, .shot-light img { object-position: 50% 18%; }
-.shot:hover .shot-frame img { transform: scale(1.04); }
-.shot-search:hover .shot-frame img { transform: scale(1.4); }
+.shot-search img, .shot-menu img, .shot-light img { object-position: 50% 0; }
+.shot:hover .shot-frame img { transform: scale(1.03); }
 .shot figcaption { margin: 12px 6px 0; color: var(--mist); font-size: .92rem; line-height: 1.45; }
 .shot-main figcaption { font-size: 1.02rem; }
 
