@@ -58,7 +58,7 @@ extension ClipContent {
     static let maxImagePixels = 100_000_000
 
     static func isReasonablySized(_ imageData: Data, maxPixels: Int = maxImagePixels) -> Bool {
-        guard let source = CGImageSourceCreateWithData(imageData as CFData, nil),
+        guard let source = CGImageSourceCreateWithData(imageData as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int,
               let height = properties[kCGImagePropertyPixelHeight] as? Int

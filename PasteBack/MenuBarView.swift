@@ -9,9 +9,9 @@ struct MenuBarView: View {
     let watcher: ClipboardWatcher
     let onShowPanel: () -> Void
     let onCopy: (ClipItem) -> Void
+    var onOpenSettings: () -> Void = {}
 
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.default
-    @Environment(\.openSettings) private var openSettings
     @Environment(\.dismiss) private var dismiss
     @State private var copied: ClipItem.ID?
     @State private var openedAt = Date.now
@@ -44,13 +44,14 @@ struct MenuBarView: View {
             fitWindow()
         }
         .background(WindowAccessor { found in
-            window = found
+            windowRef.window = found
             fitWindow()
         })
         .onAppear { openedAt = .now }
     }
 
-    @State private var window: NSWindow?
+    @State private var windowRef = WeakWindow()
+    private var window: NSWindow? { windowRef.window }
     @State private var contentHeight: CGFloat = 0
 
     private func fitWindow() {
@@ -177,8 +178,7 @@ struct MenuBarView: View {
         HStack(spacing: 8) {
             FooterButton(title: "Settings", symbol: "gearshape") {
                 dismiss()
-                NSApplication.shared.activate()
-                openSettings()
+                onOpenSettings()
             }
             FooterButton(title: "Clear", symbol: "trash", isDisabled: !history.items.contains { !$0.isPinned }) {
                 history.clear()

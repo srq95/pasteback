@@ -1,6 +1,13 @@
 import AppKit
 import SwiftUI
 
+/// A weak reference to a window, for SwiftUI state. A strong one would make a
+/// loop (the window owns the view, the view's state owns the window), and
+/// the window could never be freed.
+final class WeakWindow {
+    weak var window: NSWindow?
+}
+
 /// Hands over the window a SwiftUI view is in.
 struct WindowAccessor: NSViewRepresentable {
     let found: (NSWindow) -> Void

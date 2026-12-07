@@ -112,6 +112,15 @@ struct HistoryStoreTests {
 
     // MARK: Pin and delete
 
+    /// Items saved before images were supported have no kind stored; they
+    /// are text.
+    @Test func itemsWithoutAStoredKindAreText() {
+        let item = ClipItem(text: "old")
+        item.kindRaw = nil
+
+        #expect(item.kind == .text)
+    }
+
     @Test func pinnedItemsStayAtTheTop() throws {
         store.add("old")
         store.add("new")

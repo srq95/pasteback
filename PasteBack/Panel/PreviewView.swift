@@ -91,11 +91,12 @@ struct PreviewView: View {
 
     /// A screen-sized version of the image, decoded only as large as needed.
     private static func largePreview(at url: URL) -> NSImage? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                   kCGImageSourceCreateThumbnailFromImageAlways: true,
                   kCGImageSourceCreateThumbnailWithTransform: true,
                   kCGImageSourceThumbnailMaxPixelSize: 1_200,
+                  kCGImageSourceShouldCacheImmediately: false,
               ] as CFDictionary)
         else { return nil }
         return NSImage(cgImage: image, size: .zero)

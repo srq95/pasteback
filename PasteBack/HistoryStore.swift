@@ -19,7 +19,8 @@ final class ClipItem {
     var copiedAt: Date
     /// Bundle ID of the app it was copied from, if known.
     var sourceAppID: String?
-    var kindRaw: String = Kind.text.rawValue
+    /// Optional: items saved before images were supported have none (text).
+    var kindRaw: String? = Kind.text.rawValue
     /// Pinned items stay at the top, don't count toward the limit, and
     /// survive Clear History.
     var isPinned: Bool = false
@@ -30,7 +31,7 @@ final class ClipItem {
     var imageWidth: Int = 0
     var imageHeight: Int = 0
 
-    var kind: Kind { Kind(rawValue: kindRaw) ?? .text }
+    var kind: Kind { kindRaw.flatMap(Kind.init) ?? .text }
 
     var fileURLs: [URL] {
         kind == .files ? text.split(separator: "\n").map { URL(fileURLWithPath: String($0)) } : []

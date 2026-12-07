@@ -11,13 +11,20 @@ struct SettingsView: View {
     let history: HistoryStore
     let excluded: ExcludedApps
     let forgetting: ForgetScheduler
-    @State private var tab: SettingsTab
+    @Bindable private var navigation: SettingsNavigation
+    private var tab: SettingsTab {
+        get { navigation.tab }
+        nonmutating set { navigation.tab = newValue }
+    }
 
-    init(history: HistoryStore, excluded: ExcludedApps, forgetting: ForgetScheduler, initialTab: SettingsTab = .general) {
+    init(
+        history: HistoryStore, excluded: ExcludedApps, forgetting: ForgetScheduler,
+        initialTab: SettingsTab = .general, navigation: SettingsNavigation? = nil
+    ) {
         self.history = history
         self.excluded = excluded
         self.forgetting = forgetting
-        _tab = State(initialValue: initialTab)
+        self.navigation = navigation ?? SettingsNavigation(tab: initialTab)
     }
 
     var body: some View {
@@ -47,8 +54,16 @@ struct SettingsView: View {
                 maxHeight: Self.maxContentHeight
             )
         }
-        .background(WindowAccessor { window = $0 })
-        .onChange(of: tab) { _, _ in fitWindow() }
+        .background(WindowAccessor { found in
+            // Fit as soon as the window is known: the first measurement can
+            // arrive before it, and the window would stay at its minimum.
+            guard window !== found else { return }
+            windowRef.window = found
+            fitWindow(animated: false)
+        })
+        // Fit once the new tab has been measured. (Fitting on the tab change
+        // itself would use the previous tab's height, then correct it: a
+        // visible jump.)
         .onChange(of: contentHeight) { _, _ in fitWindow() }
         .frame(width: 540)
         .navigationTitle(tab.title)
@@ -61,7 +76,8 @@ struct SettingsView: View {
 
     @State private var contentHeight: CGFloat = 0
     @State private var visibleHeight: CGFloat = 0
-    @State private var window: NSWindow?
+    @State private var windowRef = WeakWindow()
+    private var window: NSWindow? { windowRef.window }
 
     private var fittedHeight: CGFloat {
         min(max(contentHeight, Self.minContentHeight), Self.maxContentHeight)
@@ -69,9 +85,9 @@ struct SettingsView: View {
 
     /// Grows or shrinks the window to fit the open tab, keeping its top edge
     /// in place.
-    private func fitWindow() {
+    private func fitWindow(animated: Bool = true) {
         guard let window, contentHeight > 0, visibleHeight > 0 else { return }
-        WindowFit.resize(window, by: fittedHeight - visibleHeight, animate: true)
+        WindowFit.resize(window, by: fittedHeight - visibleHeight, animate: animated && window.isVisible)
     }
 
     @ViewBuilder
@@ -84,6 +100,14 @@ struct SettingsView: View {
         case .about: AboutTab()
         }
     }
+}
+
+/// Which Settings tab is open (shared so tests can switch tabs).
+@MainActor
+@Observable
+final class SettingsNavigation {
+    var tab: SettingsTab
+    init(tab: SettingsTab = .general) { self.tab = tab }
 }
 
 enum SettingsTab: String, CaseIterable, Identifiable {
@@ -151,6 +175,8 @@ private struct GeneralTab: View {
     let history: HistoryStore
 
     @AppStorage(Preference.pasteDirectly) private var pasteDirectly = true
+    @AppStorage(Preference.showInMenuBar) private var showInMenuBar = true
+    @AppStorage(Preference.saveMemoryWhenIdle) private var saveMemoryWhenIdle = true
     @AppStorage(HistoryStore.limitKey) private var limit = HistoryStore.defaultLimit
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
@@ -167,6 +193,23 @@ private struct GeneralTab: View {
                         "Paste directly",
                         detail: "Choosing an item pastes it into the app you're using. When off, it's only copied.",
                         symbol: "arrow.down.doc", color: .blue
+                    )
+                }
+            }
+
+            Section {
+                Toggle(isOn: $showInMenuBar) {
+                    SettingLabel(
+                        "Show in menu bar",
+                        detail: "When hidden, open PasteBack again from Applications to see Settings.",
+                        symbol: "menubar.rectangle", color: .blue
+                    )
+                }
+                Toggle(isOn: $saveMemoryWhenIdle) {
+                    SettingLabel(
+                        "Save memory when idle",
+                        detail: "Frees memory a few minutes after you last used PasteBack. The panel still opens instantly.",
+                        symbol: "memorychip", color: .teal
                     )
                 }
             }
