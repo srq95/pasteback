@@ -1,0 +1,78 @@
+import AppKit
+import KeyboardShortcuts
+import SwiftUI
+
+extension KeyboardShortcuts.Name {
+    /// Ctrl+Cmd+V by default. Cmd+Shift+V is avoided because many apps use it
+    /// for "Paste and Match Style".
+    static let showHistory = Self("showHistory", default: .init(.v, modifiers: [.command, .control]))
+}
+
+/// Shows and hides the history panel, and handles its keys.
+@MainActor
+final class PanelController {
+    private let history: HistoryStore
+    private let model = PanelModel()
+    private lazy var panel = makePanel()
+
+    init(history: HistoryStore) {
+        self.history = history
+        KeyboardShortcuts.onKeyDown(for: .showHistory) { [weak self] in
+            self?.toggle()
+        }
+    }
+
+    func toggle() {
+        panel.isVisible ? hide() : show()
+    }
+
+    func show() {
+        model.selection = 0
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+        if let screen {
+            panel.setFrameOrigin(PanelPlacement.origin(
+                mouse: mouse, size: panel.frame.size, visibleFrame: screen.visibleFrame
+            ))
+        }
+        // Take keyboard focus without activating PasteBack, so the app you
+        // were using stays frontmost.
+        panel.orderFrontRegardless()
+        panel.makeKey()
+    }
+
+    func hide() {
+        guard panel.isVisible else { return }
+        panel.orderOut(nil)
+    }
+
+    private func choose(_ item: ClipItem) {
+        hide()
+        // Step 4 will also paste into the app you were using.
+        history.copy(item)
+    }
+
+    private func handle(_ key: HistoryPanel.Key) {
+        switch key {
+        case .up: model.move(by: -1, count: history.items.count)
+        case .down: model.move(by: 1, count: history.items.count)
+        case .dismiss: hide()
+        case .choose:
+            if history.items.indices.contains(model.selection) {
+                choose(history.items[model.selection])
+            }
+        }
+    }
+
+    private func makePanel() -> HistoryPanel {
+        let view = HistoryPanelView(history: history, model: model) { [weak self] item in
+            self?.choose(item)
+        }
+        let hosting = NSHostingView(rootView: view)
+        hosting.frame.size = HistoryPanelView.size
+        let panel = HistoryPanel(contentView: hosting)
+        panel.onKey = { [weak self] in self?.handle($0) }
+        panel.onResignKey = { [weak self] in self?.hide() }
+        return panel
+    }
+}

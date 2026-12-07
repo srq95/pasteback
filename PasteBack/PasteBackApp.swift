@@ -6,6 +6,7 @@ import SwiftUI
 struct PasteBackApp: App {
     @State private var history: HistoryStore
     private let watcher: ClipboardWatcher
+    private let panel: PanelController
 
     init() {
         let history = HistoryStore(container: Self.makeContainer())
@@ -13,10 +14,15 @@ struct PasteBackApp: App {
         watcher.start()
         _history = State(initialValue: history)
         self.watcher = watcher
+        self.panel = PanelController(history: history)
     }
 
     var body: some Scene {
         MenuBarExtra("PasteBack", systemImage: "list.clipboard") {
+            Button("Show Clipboard History") { panel.show() }
+                .keyboardShortcut("v", modifiers: [.command, .control])
+            Divider()
+
             if history.items.isEmpty {
                 Text("Nothing copied yet")
             } else {
