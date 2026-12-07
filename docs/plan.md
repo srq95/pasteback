@@ -142,4 +142,9 @@ each part is committed locally. Nothing is pushed until C1 is approved.
   with a live demo of the panel and real screenshots
   (`scripts/screenshots.sh`). Downloads use the fixed release asset
   `PasteBack.dmg`, so the site never needs editing for a new version.
-- Next: C3 Sparkle automatic updates.
+- Done: C3 Sparkle automatic updates, released in v0.2.0. Updates are
+  signed with an EdDSA key in the login keychain and checked daily.
+- Trade-off: without an Apple team ID the app needs
+  `disable-library-validation` to load Sparkle, so code planted inside the
+  app folder would run with PasteBack's permissions. A paid Apple Developer
+  account (notarization) removes both this and the "can't verify" warning.

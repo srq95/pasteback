@@ -11,7 +11,7 @@ one to paste it into the app you're using.
 
 <p align="center"><img src="docs/screenshots/preview.jpg" alt="The PasteBack panel with a preview of a copied image beside it"></p>
 
-> **Status:** first release, v0.1.0. See [the plan](docs/plan.md) for what's next.
+> **Status:** v0.2.0. PasteBack updates itself from this version on.
 
 ## Features
 
