@@ -76,11 +76,11 @@ const copies = [
   { glyph: "notes", app: "Notes", text: "221 Garden Lane, Suite 4, San Francisco", age: "3 days ago" },
 ];
 
-function fillCard(card, copy, position) {
+function fillCard(card, copy) {
   card.innerHTML = `
     <div class="c-app"><i class="g ${copy.glyph}"></i><span></span></div>
     ${copy.image ? `<img class="c-image" src="${PHOTO}" alt="" width="1600" height="1000">` : '<div class="c-text"></div>'}
-    <div class="c-meta"><span class="c-age"></span><span class="c-key"></span></div>`;
+    <div class="c-meta"><span class="c-age"></span></div>`;
   card.querySelector(".c-app span").textContent = copy.app;
   if (!copy.image) {
     const text = card.querySelector(".c-text");
@@ -88,7 +88,6 @@ function fillCard(card, copy, position) {
     text.classList.toggle("link", Boolean(copy.link));
   }
   card.querySelector(".c-age").textContent = copy.age;
-  card.querySelector(".c-key").textContent = `⌘${position + 1}`;
 }
 
 const stack = document.getElementById("stack");
@@ -142,10 +141,6 @@ function rewind() {
     front.getBoundingClientRect();
     front.dataset.slot = "2";
     cards = [...rest, front];
-    cards.forEach((card, index) => {
-      const key = card.querySelector(".c-key");
-      if (key) key.textContent = `⌘${index + 1}`;
-    });
   }, 820);
 }
 if (reduceMotion) {
