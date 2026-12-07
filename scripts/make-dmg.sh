@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 xcodegen generate --quiet
 xcodebuild -project PasteBack.xcodeproj -scheme PasteBack -configuration Release \
-  -destination 'platform=macOS' -derivedDataPath build.noindex build -quiet
+  -destination 'generic/platform=macOS' -derivedDataPath build.noindex build -quiet  # Apple Silicon and Intel
 
 APP=build.noindex/Build/Products/Release/PasteBack.app
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist")
