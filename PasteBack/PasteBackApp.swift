@@ -48,6 +48,7 @@ struct PasteBackApp: App {
         Settings {
             SettingsView(history: history, excluded: excluded, forgetting: forgetting)
         }
+        .windowResizability(.contentSize)
     }
 
     /// Falls back to an in-memory history if the saved one can't be opened,

@@ -11,7 +11,14 @@ struct SettingsView: View {
     let history: HistoryStore
     let excluded: ExcludedApps
     let forgetting: ForgetScheduler
-    @State private var tab = SettingsTab.general
+    @State private var tab: SettingsTab
+
+    init(history: HistoryStore, excluded: ExcludedApps, forgetting: ForgetScheduler, initialTab: SettingsTab = .general) {
+        self.history = history
+        self.excluded = excluded
+        self.forgetting = forgetting
+        _tab = State(initialValue: initialTab)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -26,19 +33,31 @@ struct SettingsView: View {
 
             Divider()
 
-            Group {
-                switch tab {
-                case .general: GeneralTab(history: history)
-                case .appearance: AppearanceTab()
-                case .shortcuts: ShortcutsTab()
-                case .privacy: PrivacyTab(history: history, excluded: excluded, forgetting: forgetting)
-                case .about: AboutTab()
-                }
+            // Short tabs keep their natural height; taller ones scroll, so the
+            // window never grows past `maxContentHeight`.
+            ViewThatFits(in: .vertical) {
+                tabContent
+                ScrollView { tabContent }
+                    .scrollIndicators(.automatic)
             }
-            .frame(maxWidth: .infinity, alignment: .top)
+            .frame(maxWidth: .infinity, maxHeight: Self.maxContentHeight, alignment: .top)
         }
         .frame(width: 540)
         .navigationTitle(tab.title)
+    }
+
+    /// Fits on a 13-inch laptop screen with room to spare.
+    static let maxContentHeight: CGFloat = 520
+
+    @ViewBuilder
+    private var tabContent: some View {
+        switch tab {
+        case .general: GeneralTab(history: history)
+        case .appearance: AppearanceTab()
+        case .shortcuts: ShortcutsTab()
+        case .privacy: PrivacyTab(history: history, excluded: excluded, forgetting: forgetting)
+        case .about: AboutTab()
+        }
     }
 }
 
