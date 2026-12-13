@@ -48,6 +48,46 @@ struct PanelDeleteTests {
         #expect(history.items.isEmpty)
     }
 
+    /// Plain Backspace deletes too, as long as there's no search to edit.
+    @Test(arguments: [NSEvent.ModifierFlags.command.rawValue, 0])
+    func deletingWithKeysSentTheWayMacOSDoes(modifiers: UInt) async throws {
+        let panel = try await open()
+        defer { controller.hide() }
+        panel.makeKey()
+        let flags = NSEvent.ModifierFlags(rawValue: modifiers)
+
+        press(panel, key: 125, throughApp: true)
+        press(panel, key: 125, throughApp: true)
+        press(panel, key: 51, flags, "\u{7F}", throughApp: true)
+        #expect(names == "ABDE")
+        #expect(highlighted == "D")
+        press(panel, key: 126, throughApp: true)
+        press(panel, key: 51, flags, "\u{7F}", throughApp: true)
+        #expect(names == "ADE")
+        try await expectScreenMatchesHistory(panel)
+    }
+
+    @Test func backspaceEditsTheSearchWhileThereIsOne() async throws {
+        let panel = try await open()
+        defer { controller.hide() }
+        controller.model.query = "item"
+        try await settle()
+
+        press(panel, key: 51, [], "\u{7F}")
+
+        #expect(names == "ABCDE")
+    }
+
+    /// Holding Backspace to clear a search must not go on to delete items.
+    @Test func holdingBackspaceDeletesNothing() async throws {
+        let panel = try await open()
+        defer { controller.hide() }
+
+        press(panel, key: 51, [], "\u{7F}", isRepeat: true)
+
+        #expect(names == "ABCDE")
+    }
+
     @Test func deletingWithTheTrashButton() async throws {
         let panel = try await open()
         defer { controller.hide() }
@@ -160,12 +200,13 @@ struct PanelDeleteTests {
         return panel
     }
 
-    private func press(_ panel: HistoryPanel, key: UInt16, _ modifiers: NSEvent.ModifierFlags = [], _ characters: String = "") {
-        panel.sendEvent(NSEvent.keyEvent(
+    private func press(_ panel: HistoryPanel, key: UInt16, _ modifiers: NSEvent.ModifierFlags = [], _ characters: String = "", isRepeat: Bool = false, throughApp: Bool = false) {
+        let event = NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
             windowNumber: panel.windowNumber, context: nil, characters: characters,
-            charactersIgnoringModifiers: characters, isARepeat: false, keyCode: key
-        )!)
+            charactersIgnoringModifiers: characters, isARepeat: isRepeat, keyCode: key
+        )!
+        if throughApp { NSApp.sendEvent(event) } else { panel.sendEvent(event) }
     }
 
     /// Text rows are 56 points apart; the first button is 68 from the top.

@@ -210,6 +210,7 @@ final class PanelController {
         hosting.frame.size = HistoryPanelView.size
         let panel = HistoryPanel(contentView: hosting)
         panel.onKey = { [weak self] in self?.handle($0) }
+        panel.isSearching = { [weak self] in self?.model.query.isEmpty == false }
         panel.onScroll = { [weak self] in self?.model.scrolled() }
         panel.onResignKey = { [weak self] in self?.hide() }
         return panel

@@ -315,7 +315,7 @@ private struct HistoryRow: View {
                     help: item.isPinned ? "Unpin (⌘P)" : "Pin (⌘P)"
                 ) { actions.togglePin(item) }
                 RowButton(symbol: "eye", help: "Preview (⌘Y)") { actions.preview(item) }
-                RowButton(symbol: "trash", help: "Delete (⌘⌫)") { actions.delete(item) }
+                RowButton(symbol: "trash", help: "Delete (⌫)") { actions.delete(item) }
             }
             .transition(.opacity)
         } else {
