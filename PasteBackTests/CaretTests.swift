@@ -82,6 +82,23 @@ struct CaretAnswerTests {
         #expect(CaretLocator.estimatedCaret(in: bar, charactersBefore: 900).minX < bar.maxX)
     }
 
+    /// With no text field active, apps answer with NSNotFound or other
+    /// nonsense. Calculating with it crashed PasteBack 0.3.0.
+    @Test func refusesNumbersThatWouldOverflow() {
+        for index in [NSNotFound, Int.max - 1, Int.min, -1] {
+            #expect(CaretLocator.usable(index: index) == nil)
+            #expect(CaretLocator.usable(CFRange(location: index, length: 0)) == nil)
+            #expect(CaretLocator.usable(CFRange(location: 0, length: index)) == nil)
+        }
+        for bad in [CGFloat.nan, .infinity, -.infinity, .greatestFiniteMagnitude] {
+            #expect(CaretLocator.usable(CGRect(x: bad, y: 0, width: 1, height: 16)) == nil)
+            #expect(CaretLocator.usable(CGRect(x: 0, y: 0, width: 1, height: bad)) == nil)
+        }
+        #expect(CaretLocator.usable(index: 0) == 0)
+        #expect(CaretLocator.usable(CFRange(location: 21, length: 3))?.location == 21)
+        #expect(CaretLocator.usable(CGRect(x: -1200, y: 81, width: 1, height: 24)) != nil)
+    }
+
     @Test func convertsToAppKitCoordinates() {
         #expect(CaretLocator.flipped(CGRect(x: 10, y: 20, width: 1, height: 16), primaryHeight: 1000) == NSRect(x: 10, y: 964, width: 1, height: 16))
     }

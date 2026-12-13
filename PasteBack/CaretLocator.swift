@@ -89,6 +89,26 @@ enum CaretLocator {
         return field.insetBy(dx: -8, dy: -8).intersects(caret.insetBy(dx: -0.5, dy: 0))
     }
 
+    // Numbers from other apps are checked here, before anything is calculated
+    // with them. "No cursor" often comes as NSNotFound, the largest integer:
+    // adding 1 to it crashed PasteBack.
+
+    /// Far beyond any real text position or line number.
+    nonisolated static let maxIndex = Int(Int32.max)
+
+    nonisolated static func usable(_ range: CFRange) -> CFRange? {
+        (0...maxIndex).contains(range.location) && (0...maxIndex).contains(range.length) ? range : nil
+    }
+
+    nonisolated static func usable(index: Int) -> Int? {
+        (0...maxIndex).contains(index) ? index : nil
+    }
+
+    nonisolated static func usable(_ rect: CGRect) -> CGRect? {
+        let numbers = [rect.origin.x, rect.origin.y, rect.size.width, rect.size.height]
+        return numbers.allSatisfy { $0.isFinite && abs($0) < 1_000_000 } ? rect : nil
+    }
+
     /// Accessibility measures from the top left of the main screen; AppKit
     /// from its bottom left.
     nonisolated static func flipped(_ rect: CGRect, primaryHeight: CGFloat) -> NSRect {
@@ -131,7 +151,17 @@ enum CaretLocator {
         private func rect(_ value: CFTypeRef?) -> CGRect? {
             guard let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
             var rect = CGRect.zero
-            return AXValueGetValue(value as! AXValue, .cgRect, &rect) ? rect : nil
+            return AXValueGetValue(value as! AXValue, .cgRect, &rect) ? CaretLocator.usable(rect) : nil
+        }
+
+        private func range(_ value: CFTypeRef?) -> CFRange? {
+            guard let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+            var range = CFRange()
+            return AXValueGetValue(value as! AXValue, .cfRange, &range) ? CaretLocator.usable(range) : nil
+        }
+
+        private func index(_ value: CFTypeRef?) -> Int? {
+            (value as? Int).flatMap(CaretLocator.usable(index:))
         }
 
         func frame(of element: AXUIElement) -> CGRect? { rect(value(element, "AXFrame")) }
@@ -142,28 +172,22 @@ enum CaretLocator {
         }
 
         func caretPosition(in element: AXUIElement) -> Int? {
-            guard let range = value(element, kAXSelectedTextRangeAttribute), CFGetTypeID(range) == AXValueGetTypeID() else { return nil }
-            var selection = CFRange()
-            return AXValueGetValue(range as! AXValue, .cfRange, &selection) ? selection.location + selection.length : nil
+            range(value(element, kAXSelectedTextRangeAttribute)).map { $0.location + $0.length }
         }
 
         func caret(in element: AXUIElement) -> CGRect? {
-            if let range = value(element, kAXSelectedTextRangeAttribute), CFGetTypeID(range) == AXValueGetTypeID() {
-                var selection = CFRange()
-                if AXValueGetValue(range as! AXValue, .cfRange, &selection) {
-                    let end = selection.location + selection.length
-                    if let caret = bounds(element, CFRange(location: end, length: 0)), caret.height >= 4 {
-                        return CGRect(x: caret.minX, y: caret.minY, width: 1, height: caret.height)
-                    }
-                    if let caret = pastEndOfLine(element, position: end) { return caret }
-                    // Some apps only measure real characters: use the edge of
-                    // the one before the cursor, or the one after it.
-                    if end > 0, let before = bounds(element, CFRange(location: end - 1, length: 1)), before.height >= 4, before.width < 100 {
-                        return CGRect(x: before.maxX, y: before.minY, width: 1, height: before.height)
-                    }
-                    if let after = bounds(element, CFRange(location: end, length: 1)), after.height >= 4 {
-                        return CGRect(x: after.minX, y: after.minY, width: 1, height: after.height)
-                    }
+            if let end = caretPosition(in: element) {
+                if let caret = bounds(element, CFRange(location: end, length: 0)), caret.height >= 4 {
+                    return CGRect(x: caret.minX, y: caret.minY, width: 1, height: caret.height)
+                }
+                if let caret = pastEndOfLine(element, position: end) { return caret }
+                // Some apps only measure real characters: use the edge of the
+                // one before the cursor, or the one after it.
+                if end > 0, let before = bounds(element, CFRange(location: end - 1, length: 1)), before.height >= 4, before.width < 100 {
+                    return CGRect(x: before.maxX, y: before.minY, width: 1, height: before.height)
+                }
+                if let after = bounds(element, CFRange(location: end, length: 1)), after.height >= 4 {
+                    return CGRect(x: after.minX, y: after.minY, width: 1, height: after.height)
                 }
             }
             // Safari and other WebKit views.
@@ -178,14 +202,10 @@ enum CaretLocator {
         /// (Claude Code does after a space). The position then counts into the
         /// next line, but the line number is still right: use that line's end.
         private func pastEndOfLine(_ element: AXUIElement, position: Int) -> CGRect? {
-            guard let line = value(element, kAXInsertionPointLineNumberAttribute) as? Int,
-                  let counted = value(element, kAXLineForIndexParameterizedAttribute, for: position as CFNumber) as? Int,
+            guard let line = index(value(element, kAXInsertionPointLineNumberAttribute)),
+                  let counted = index(value(element, kAXLineForIndexParameterizedAttribute, for: position as CFNumber)),
                   counted == line + 1,
-                  let answer = value(element, kAXRangeForLineParameterizedAttribute, for: line as CFNumber),
-                  CFGetTypeID(answer) == AXValueGetTypeID()
-            else { return nil }
-            var range = CFRange()
-            guard AXValueGetValue(answer as! AXValue, .cfRange, &range), range.length > 0,
+                  let range = range(value(element, kAXRangeForLineParameterizedAttribute, for: line as CFNumber)), range.length > 0,
                   let lineEnd = bounds(element, CFRange(location: range.location + range.length - 1, length: 1)),
                   let first = bounds(element, CFRange(location: range.location, length: 1)), lineEnd.height >= 4
             else { return nil }
