@@ -20,7 +20,8 @@ enum Preference {
     static let idleReleaseSeconds = "idleReleaseSeconds"
 
     static func registerDefaults(in defaults: UserDefaults = .standard) {
-        defaults.register(defaults: [pasteDirectly: true, saveMemoryWhenIdle: true, showInMenuBar: true])
+        defaults.register(defaults: [pasteDirectly: true, saveMemoryWhenIdle: true, showInMenuBar: true,
+                                     PanelPosition.storageKey: PanelPosition.default.rawValue])
     }
 }
 
@@ -33,6 +34,7 @@ final class PanelController {
     let model: HistoryPanelModel
     private let defaults: UserDefaults
     private let idleDelay: TimeInterval
+    private let locateCaret: () -> CaretLocator.Found?
 
     // Built on first use and freed again when idle (see `scheduleIdleRelease`).
     private(set) var panelStorage: HistoryPanel?
@@ -61,8 +63,12 @@ final class PanelController {
         watcher: ClipboardWatcher,
         defaults: UserDefaults = .standard,
         idleDelay: TimeInterval? = nil,
-        registersShortcut: Bool = true
+        registersShortcut: Bool = true,
+        locateCaret: @escaping () -> CaretLocator.Found? = {
+            CaretLocator.locate(in: NSWorkspace.shared.frontmostApplication?.processIdentifier)
+        }
     ) {
+        self.locateCaret = locateCaret
         self.history = history
         self.model = HistoryPanelModel { query in SearchMatch.filter(history.items, query: query).map(\.id) }
         self.watcher = watcher
@@ -88,18 +94,31 @@ final class PanelController {
 
     func show() {
         idleRelease?.cancel()
-        model.reset()
-        let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
-        if let screen {
-            panel.setFrameOrigin(PanelPlacement.origin(
-                mouse: mouse, size: panel.frame.size, visibleFrame: screen.visibleFrame
-            ))
-        }
+        let (frame, layout) = placement()
+        model.reset(layout: layout)
+        panel.setFrame(frame, display: true)
+        panel.invalidateShadow() // the arrow changes the outline
         // Take keyboard focus without activating PasteBack, so the app you
         // were using stays frontmost.
         panel.orderFrontRegardless()
         panel.makeKey()
+    }
+
+    /// At the typing cursor if that's the setting and it can be found, else in
+    /// the text field, else at the mouse.
+    private func placement() -> (NSRect, PanelPlacement.Layout) {
+        let position = defaults.string(forKey: PanelPosition.storageKey).flatMap(PanelPosition.init) ?? .default
+        if position == .caret, let found = locateCaret(),
+           let screen = NSScreen.screens.first(where: { $0.visibleFrame.contains(NSPoint(x: found.rect.minX, y: found.rect.midY)) }) {
+            return PanelPlacement.beside(found.rect, showsArrow: found.kind == .caret, visibleFrame: screen.visibleFrame)
+        }
+        let size = HistoryPanelView.size
+        let mouse = NSEvent.mouseLocation
+        let visibleFrame = (NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main)?.visibleFrame ?? .zero
+        let origin = position == .center
+            ? PanelPlacement.centered(size: size, visibleFrame: visibleFrame)
+            : PanelPlacement.origin(mouse: mouse, size: size, visibleFrame: visibleFrame)
+        return (NSRect(origin: origin, size: size), .init())
     }
 
     func hide() {
@@ -140,8 +159,10 @@ final class PanelController {
         guard isPanelVisible else { return }
         guard let screen = panel.screen else { return }
         model.isPreviewing = true
+        var body = panel.frame
+        if model.layout.arrow?.edge == .top { body.size.height -= PanelArrow.height }
         previewPanel.setFrame(PanelPlacement.previewFrame(
-            beside: panel.frame, size: PreviewView.size, visibleFrame: screen.visibleFrame
+            beside: body, size: PreviewView.size, visibleFrame: screen.visibleFrame
         ), display: false)
         previewPanel.orderFrontRegardless()
     }

@@ -175,6 +175,7 @@ private struct GeneralTab: View {
     let history: HistoryStore
 
     @AppStorage(Preference.pasteDirectly) private var pasteDirectly = true
+    @AppStorage(PanelPosition.storageKey) private var panelPosition = PanelPosition.default
     @AppStorage(Preference.showInMenuBar) private var showInMenuBar = true
     @AppStorage(Preference.saveMemoryWhenIdle) private var saveMemoryWhenIdle = true
     @State private var checkForUpdates = Updates.shared?.checksAutomatically ?? true
@@ -195,6 +196,20 @@ private struct GeneralTab: View {
                         detail: "Choosing an item pastes it into the app you're using. When off, it's only copied.",
                         symbol: "arrow.down.doc", color: .blue
                     )
+                }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    SettingLabel(
+                        "Open panel at",
+                        detail: panelPosition == .caret ? "Uses the mouse pointer in apps that don't share the cursor's position." : nil,
+                        symbol: "character.cursor.ibeam", color: .orange
+                    )
+                    Picker("Open panel at", selection: $panelPosition) {
+                        ForEach(PanelPosition.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .padding(.leading, 32)
                 }
             }
 

@@ -1,0 +1,126 @@
+import AppKit
+import ApplicationServices
+
+/// Finds where you're typing, through Accessibility (the permission pasting
+/// already needs). Reads positions only, never the text.
+enum CaretLocator {
+    struct Found: Equatable {
+        enum Kind { case caret, field }
+        var kind: Kind
+        /// In AppKit screen coordinates.
+        var rect: NSRect
+    }
+
+    /// All questions to the other app together may take this long; a slow app
+    /// must not make the shortcut feel slow.
+    static let timeLimit: TimeInterval = 0.12
+    /// Only a field up to this tall is a useful place by itself. In a whole
+    /// page or editor, its edge can be far from where you're typing.
+    static let maxFieldHeight: CGFloat = 120
+
+    /// The typing cursor; else the text field it's in, if small; else nil.
+    static func locate(in pid: pid_t?) -> Found? {
+        guard let pid, pid != getpid(), AXIsProcessTrusted() else { return nil }
+        let reader = Reader(deadline: Date.now.addingTimeInterval(timeLimit))
+        let app = AXUIElementCreateApplication(pid)
+        guard let element = reader.element(app, kAXFocusedUIElementAttribute) else { return nil }
+        guard let primary = NSScreen.screens.first else { return nil }
+
+        let field = reader.frame(of: element)
+        if let caret = reader.caret(in: element), isPlausible(caret, in: field) {
+            return Found(kind: .caret, rect: flipped(caret, primaryHeight: primary.frame.height))
+        }
+        if let field, reader.isTextField(element), field.width > 1, (1...maxFieldHeight).contains(field.height) {
+            return Found(kind: .field, rect: flipped(field, primaryHeight: primary.frame.height))
+        }
+        return nil
+    }
+
+    /// Some apps answer with an empty rectangle, the corner of the screen, or
+    /// the whole page. Those must not be trusted.
+    static func isPlausible(_ caret: CGRect, in field: CGRect?) -> Bool {
+        guard caret.origin.x.isFinite, caret.origin.y.isFinite, (4...200).contains(caret.height) else { return false }
+        guard let field, field.width > 1, field.height > 1 else { return caret.origin != .zero }
+        return field.insetBy(dx: -8, dy: -8).intersects(caret.insetBy(dx: -0.5, dy: 0))
+    }
+
+    /// Accessibility measures from the top left of the main screen; AppKit
+    /// from its bottom left.
+    static func flipped(_ rect: CGRect, primaryHeight: CGFloat) -> NSRect {
+        NSRect(x: rect.minX, y: primaryHeight - rect.maxY, width: rect.width, height: rect.height)
+    }
+
+    /// Asks one app, giving up at the deadline.
+    private struct Reader {
+        let deadline: Date
+
+        private func value(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
+            guard prepare(element) else { return nil }
+            var value: CFTypeRef?
+            return AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success ? value : nil
+        }
+
+        private func value(_ element: AXUIElement, _ attribute: String, for parameter: CFTypeRef) -> CFTypeRef? {
+            guard prepare(element) else { return nil }
+            var value: CFTypeRef?
+            return AXUIElementCopyParameterizedAttributeValue(element, attribute as CFString, parameter, &value) == .success ? value : nil
+        }
+
+        private func prepare(_ element: AXUIElement) -> Bool {
+            let left = deadline.timeIntervalSinceNow
+            guard left > 0.002 else { return false }
+            AXUIElementSetMessagingTimeout(element, Float(left))
+            return true
+        }
+
+        func element(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
+            guard let value = value(element, attribute), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+            return (value as! AXUIElement)
+        }
+
+        private func rect(_ value: CFTypeRef?) -> CGRect? {
+            guard let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+            var rect = CGRect.zero
+            return AXValueGetValue(value as! AXValue, .cgRect, &rect) ? rect : nil
+        }
+
+        func frame(of element: AXUIElement) -> CGRect? { rect(value(element, "AXFrame")) }
+
+        func isTextField(_ element: AXUIElement) -> Bool {
+            let role = value(element, kAXRoleAttribute) as? String
+            return [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role)
+        }
+
+        func caret(in element: AXUIElement) -> CGRect? {
+            if let range = value(element, kAXSelectedTextRangeAttribute), CFGetTypeID(range) == AXValueGetTypeID() {
+                var selection = CFRange()
+                if AXValueGetValue(range as! AXValue, .cfRange, &selection) {
+                    let end = selection.location + selection.length
+                    if let caret = bounds(element, CFRange(location: end, length: 0)), caret.height >= 4 {
+                        return CGRect(x: caret.minX, y: caret.minY, width: 1, height: caret.height)
+                    }
+                    // Some apps only measure real characters: use the edge of
+                    // the one before the cursor, or the one after it.
+                    if end > 0, let before = bounds(element, CFRange(location: end - 1, length: 1)), before.height >= 4, before.width < 100 {
+                        return CGRect(x: before.maxX, y: before.minY, width: 1, height: before.height)
+                    }
+                    if let after = bounds(element, CFRange(location: end, length: 1)), after.height >= 4 {
+                        return CGRect(x: after.minX, y: after.minY, width: 1, height: after.height)
+                    }
+                }
+            }
+            // Safari and other WebKit views.
+            if let markers = value(element, "AXSelectedTextMarkerRange"),
+               let caret = rect(value(element, "AXBoundsForTextMarkerRange", for: markers)), caret.height >= 4 {
+                return CGRect(x: caret.maxX, y: caret.maxY - min(caret.height, 40), width: 1, height: min(caret.height, 40))
+            }
+            return nil
+        }
+
+        private func bounds(_ element: AXUIElement, _ range: CFRange) -> CGRect? {
+            var range = range
+            guard let parameter = AXValueCreate(.cfRange, &range) else { return nil }
+            return rect(value(element, kAXBoundsForRangeParameterizedAttribute, for: parameter))
+        }
+    }
+}

@@ -10,7 +10,9 @@ AppKit, macOS 14+). Plan and decisions: `docs/plan.md`. Users read `README.md`.
   secure wipe on delete), `Panel/` (the ⌃⌘V panel, search, preview),
   `MenuBarView`, `SettingsView` (custom equal-width tabs), `ShortcutRecorder`,
   `Forget.swift` (auto-forget on quit / shutdown / age), `MenuBarIcon` (drawn
-  in code), `Paster` (sends ⌘V; needs Accessibility), `SettingsWindow`
+  in code), `Paster` (sends ⌘V; needs Accessibility), `CaretLocator` (typing cursor
+  position through Accessibility; positions only, 0.12 s limit, falls back to
+  the text field, then the mouse), `SettingsWindow`
   (Settings window, freed when closed; relaunching opens it),
   `MemoryRelief`, `Updates` (Sparkle; feed override `updateFeedURL` for
   testing). "Save memory when idle" frees the panel 5 minutes after

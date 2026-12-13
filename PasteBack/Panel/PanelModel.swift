@@ -54,6 +54,9 @@ final class PanelModel<ID: Hashable> {
     /// of updating every second while the panel is open.
     private(set) var openedAt = Date.now
 
+    /// The panel's size and arrow for this opening.
+    private(set) var layout = PanelPlacement.Layout()
+
     /// The position the arrow keys continue from when nothing is highlighted.
     @ObservationIgnored private var anchor = 0
     @ObservationIgnored private var lastMouse: NSPoint?
@@ -61,7 +64,8 @@ final class PanelModel<ID: Hashable> {
     /// take the highlight. Moving the mouse or scrolling ends it.
     @ObservationIgnored private var keyboardLeads = false
 
-    func reset(now: Date = .now) {
+    func reset(layout: PanelPlacement.Layout = .init(), now: Date = .now) {
+        self.layout = layout
         query = ""
         isPreviewing = false
         setSelection(ids.first)
@@ -139,8 +143,67 @@ final class PanelModel<ID: Hashable> {
     }
 }
 
+/// Where the panel opens, as chosen in Settings.
+enum PanelPosition: String, CaseIterable, Identifiable {
+    case caret, mouse, center
+
+    static let storageKey = "panelPosition"
+    static let `default` = PanelPosition.caret
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .caret: "Typing cursor"
+        case .mouse: "Mouse pointer"
+        case .center: "Screen center"
+        }
+    }
+}
+
 /// Where the panel opens.
 enum PanelPlacement {
+    struct Layout: Equatable {
+        var height = HistoryPanelView.size.height
+        var arrow: PanelArrow?
+    }
+
+    /// Space between the typing cursor and the panel (or its arrow).
+    static let caretGap: CGFloat = 3
+    /// How far the panel's left side sits before the cursor.
+    static let caretIndent: CGFloat = 44
+
+    /// Just below the line being typed on, or above it if there's more room
+    /// there, so the text stays visible. A little shorter if neither side fits
+    /// the whole panel. The arrow is only shown for an exact cursor position.
+    static func beside(_ target: NSRect, showsArrow: Bool, visibleFrame: NSRect) -> (frame: NSRect, layout: Layout) {
+        let arrowHeight = showsArrow ? PanelArrow.height : 0
+        let wanted = HistoryPanelView.size.height + arrowHeight
+        let below = target.minY - caretGap - visibleFrame.minY
+        let above = visibleFrame.maxY - target.maxY - caretGap
+        let isBelow = below >= wanted || below >= above
+        let height = min(wanted, isBelow ? below : above)
+
+        let width = HistoryPanelView.size.width
+        let indent = showsArrow ? caretIndent : 0
+        let x = min(max(target.minX - indent, visibleFrame.minX), visibleFrame.maxX - width)
+        let y = isBelow ? target.minY - caretGap - height : target.maxY + caretGap
+
+        // Not on a rounded corner; near the screen's side, no arrow rather
+        // than one pointing at the wrong place.
+        let tip = target.midX - x
+        let margin = PanelShape.cornerRadius + PanelArrow.halfWidth
+        let fits = showsArrow && (margin...(width - margin)).contains(tip)
+        return (
+            NSRect(x: x, y: y, width: width, height: height),
+            Layout(height: height, arrow: fits ? PanelArrow(edge: isBelow ? .top : .bottom, x: tip) : nil)
+        )
+    }
+
+    static func centered(size: NSSize, visibleFrame: NSRect) -> NSPoint {
+        NSPoint(x: visibleFrame.midX - size.width / 2, y: visibleFrame.midY - size.height / 2)
+    }
+
     /// The panel's bottom-left origin, so that its top-left corner sits at the
     /// mouse, moved as needed to stay fully inside the screen's visible area
     /// (which excludes the menu bar and Dock).

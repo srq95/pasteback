@@ -1,8 +1,7 @@
 import SwiftUI
 
 struct HistoryPanelView: View {
-    static let size = CGSize(width: 390, height: 500)
-    private static let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+    nonisolated static let size = CGSize(width: 390, height: 500)
 
     struct Actions {
         var choose: (ClipItem) -> Void
@@ -22,6 +21,8 @@ struct HistoryPanelView: View {
 
     var body: some View {
         let items = SearchMatch.filter(history.items, query: model.query)
+        let arrow = model.layout.arrow
+        let shape = PanelShape(arrow: arrow)
         VStack(spacing: 0) {
             header
             if history.items.isEmpty {
@@ -33,11 +34,12 @@ struct HistoryPanelView: View {
             }
             footer
         }
-        .frame(width: Self.size.width, height: Self.size.height)
-        .surface(appearance, in: Self.shape)
-        .clipShape(Self.shape)
+        .padding(arrow?.edge == .bottom ? .bottom : .top, arrow == nil ? 0 : PanelArrow.height)
+        .frame(width: Self.size.width, height: model.layout.height)
+        .surface(appearance, in: shape)
+        .clipShape(shape)
         // Opening: a quick settle, not a slow fade.
-        .scaleEffect(isShown || reduceMotion ? 1 : 0.97, anchor: .topLeading)
+        .scaleEffect(isShown || reduceMotion ? 1 : 0.97, anchor: arrow.map { UnitPoint(x: $0.x / Self.size.width, y: $0.edge == .top ? 0 : 1) } ?? .topLeading)
         .opacity(isShown || reduceMotion ? 1 : 0)
         .onAppear {
             searchFocused = true
