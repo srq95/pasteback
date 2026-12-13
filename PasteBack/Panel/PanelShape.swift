@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The small arrow on the panel's edge, pointing at the typing cursor.
 struct PanelArrow: Equatable {
-    static let height: CGFloat = 9
-    static let halfWidth: CGFloat = 11
+    static let height: CGFloat = 11
+    static let halfWidth: CGFloat = 13
 
     /// The panel's edge it's on: the top when the panel is below the cursor.
     var edge: VerticalEdge

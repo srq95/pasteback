@@ -38,6 +38,9 @@ struct HistoryPanelView: View {
         .frame(width: Self.size.width, height: model.layout.height)
         .surface(appearance, in: shape)
         .clipShape(shape)
+        // Glass lights the top edge only. Without an outline, an arrow at the
+        // bottom disappears over a dark window.
+        .overlay(shape.strokeBorder(.primary.opacity(arrow == nil ? 0 : 0.22), lineWidth: 1).allowsHitTesting(false))
         // Opening: a quick settle, not a slow fade.
         .scaleEffect(isShown || reduceMotion ? 1 : 0.97, anchor: arrow.map { UnitPoint(x: $0.x / Self.size.width, y: $0.edge == .top ? 0 : 1) } ?? .topLeading)
         .opacity(isShown || reduceMotion ? 1 : 0)

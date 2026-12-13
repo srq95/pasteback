@@ -49,6 +49,15 @@ enum CaretLocator {
 
     private static func attempt(_ app: AXUIElement, _ reader: Reader) -> Found? {
         guard let element = reader.element(app, kAXFocusedUIElementAttribute) else { return nil }
+        return find(in: element, reader)
+    }
+
+    /// In one text view (also for trying it on a sample window).
+    static func find(in element: AXUIElement) -> Found? {
+        find(in: element, Reader(deadline: Date.now.addingTimeInterval(timeLimit)))
+    }
+
+    private static func find(in element: AXUIElement, _ reader: Reader) -> Found? {
         guard let primary = NSScreen.screens.first else { return nil }
 
         let field = reader.frame(of: element)
@@ -129,6 +138,7 @@ enum CaretLocator {
                     if let caret = bounds(element, CFRange(location: end, length: 0)), caret.height >= 4 {
                         return CGRect(x: caret.minX, y: caret.minY, width: 1, height: caret.height)
                     }
+                    if let caret = pastEndOfLine(element, position: end) { return caret }
                     // Some apps only measure real characters: use the edge of
                     // the one before the cursor, or the one after it.
                     if end > 0, let before = bounds(element, CFRange(location: end - 1, length: 1)), before.height >= 4, before.width < 100 {
@@ -145,6 +155,26 @@ enum CaretLocator {
                 return CGRect(x: caret.maxX, y: caret.maxY - min(caret.height, 40), width: 1, height: min(caret.height, 40))
             }
             return nil
+        }
+
+        /// Terminal programs can put the cursor past the end of a line's text
+        /// (Claude Code does after a space). The position then counts into the
+        /// next line, but the line number is still right: use that line's end.
+        private func pastEndOfLine(_ element: AXUIElement, position: Int) -> CGRect? {
+            guard let line = value(element, kAXInsertionPointLineNumberAttribute) as? Int,
+                  let counted = value(element, kAXLineForIndexParameterizedAttribute, for: position as CFNumber) as? Int,
+                  counted == line + 1,
+                  let answer = value(element, kAXRangeForLineParameterizedAttribute, for: line as CFNumber),
+                  CFGetTypeID(answer) == AXValueGetTypeID()
+            else { return nil }
+            var range = CFRange()
+            guard AXValueGetValue(answer as! AXValue, .cfRange, &range), range.length > 0,
+                  let lineEnd = bounds(element, CFRange(location: range.location + range.length - 1, length: 1)),
+                  let first = bounds(element, CFRange(location: range.location, length: 1)), lineEnd.height >= 4
+            else { return nil }
+            // At least one space past the text; how many isn't reported.
+            let space = first.width < 40 ? first.width : 0
+            return CGRect(x: lineEnd.minX + space, y: lineEnd.minY, width: 1, height: lineEnd.height)
         }
 
         private func bounds(_ element: AXUIElement, _ range: CFRange) -> CGRect? {
