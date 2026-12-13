@@ -2,18 +2,33 @@ import AppKit
 import Observation
 
 /// Which history item is highlighted in the panel, and when it was opened.
+///
+/// Items are tracked by identity, never by position: positions shift when
+/// something is deleted, pinned or copied while the panel is open, and the
+/// highlight (and so Delete or Return) would land on a different item.
 @MainActor
 @Observable
-final class PanelModel {
+final class PanelModel<ID: Hashable> {
     enum EscapeResult { case clearedSearch, close }
+
+    /// The items in the list right now, in order.
+    @ObservationIgnored private let itemIDs: (_ query: String) -> [ID]
+
+    init(itemIDs: @escaping (_ query: String) -> [ID]) {
+        self.itemIDs = itemIDs
+        selection = itemIDs("").first
+    }
+
+    private var ids: [ID] { itemIDs(query) }
 
     /// The search text. Typing starts again from the first match.
     var query = "" {
         didSet {
             guard query != oldValue else { return }
-            setSelection(0)
+            let first = ids.first
+            setSelection(first)
             anchor = 0
-            scrollTarget = 0
+            scrollTarget = first
         }
     }
 
@@ -28,10 +43,10 @@ final class PanelModel {
     var isPreviewing = false
 
     /// The highlighted item, or nil when the mouse is over empty space.
-    private(set) var selection: Int? = 0
-    /// Set only by the arrow keys: the list scrolls to keep this item visible.
+    private(set) var selection: ID?
+    /// Set only by the keyboard: the list scrolls to keep this item visible.
     /// Hovering never scrolls, or the list would move under the mouse.
-    private(set) var scrollTarget: Int?
+    private(set) var scrollTarget: ID?
     /// Goes up each time the panel opens. The view uses it as its identity, so
     /// every opening starts fresh: scrolled to the top, no leftover hover.
     private(set) var openCount = 0
@@ -39,62 +54,87 @@ final class PanelModel {
     /// of updating every second while the panel is open.
     private(set) var openedAt = Date.now
 
-    /// Where the arrow keys continue from when nothing is highlighted.
+    /// The position the arrow keys continue from when nothing is highlighted.
     @ObservationIgnored private var anchor = 0
     @ObservationIgnored private var lastMouse: NSPoint?
+    /// The keyboard was used last, so rows moving under a still mouse don't
+    /// take the highlight. Moving the mouse or scrolling ends it.
+    @ObservationIgnored private var keyboardLeads = false
 
     func reset(now: Date = .now) {
         query = ""
         isPreviewing = false
-        setSelection(0)
+        setSelection(ids.first)
         scrollTarget = nil
         anchor = 0
         lastMouse = nil
+        keyboardLeads = false
         openedAt = now
         openCount += 1
     }
 
-    func move(by delta: Int, count: Int) {
-        guard count > 0 else {
+    func move(by delta: Int) {
+        keyboardLeads = true
+        let ids = ids
+        guard !ids.isEmpty else {
             setSelection(nil)
             return
         }
-        let index = min(max((selection ?? anchor) + delta, 0), count - 1)
-        setSelection(index)
+        let current = selection.flatMap(ids.firstIndex(of:)) ?? anchor
+        let index = min(max(current + delta, 0), ids.count - 1)
+        setSelection(ids[index])
         anchor = index
-        scrollTarget = index
+        scrollTarget = ids[index]
     }
 
-    /// After a delete, keeps the highlight on an item that still exists.
-    func keepInRange(count: Int) {
-        guard let selection else { return }
-        setSelection(count == 0 ? nil : min(selection, count - 1))
+    /// Runs `change`, which removes `id` from the list. If it was highlighted,
+    /// the highlight goes to the item that takes its place.
+    func remove(_ id: ID, usingKeyboard: Bool, change: () -> Void) {
+        let index = ids.firstIndex(of: id)
+        let wasSelected = selection == id
+        change()
+        keyboardLeads = usingKeyboard
+        guard wasSelected, let index else { return }
+        let ids = ids
+        anchor = min(index, max(ids.count - 1, 0))
+        setSelection(ids.isEmpty ? nil : ids[anchor])
     }
 
-    /// The mouse is over the item at `index`.
-    func hover(index: Int, mouse: NSPoint) {
-        guard mouseMoved(to: mouse) else { return }
-        setSelection(index)
-        anchor = index
+    /// Pinning with the keyboard moves the item: keep it highlighted, in view.
+    func followSelection() {
+        keyboardLeads = true
+        scrollTarget = selection
     }
 
-    /// The mouse left the item at `index`, into empty space, another item, or
-    /// out of the panel.
-    func hoverEnded(index: Int, mouse: NSPoint) {
-        guard mouseMoved(to: mouse), selection == index else { return }
+    /// The list was scrolled with the wheel or trackpad: the item that ends up
+    /// under the mouse gets the highlight, even if the mouse didn't move.
+    func scrolled() {
+        keyboardLeads = false
+    }
+
+    /// The mouse is over this item.
+    func hover(_ id: ID, mouse: NSPoint) {
+        guard mouseLeads(at: mouse) else { return }
+        setSelection(id)
+        if let index = ids.firstIndex(of: id) { anchor = index }
+    }
+
+    /// The mouse left this item, into empty space, another item, or out of the
+    /// panel.
+    func hoverEnded(_ id: ID, mouse: NSPoint) {
+        guard mouseLeads(at: mouse), selection == id else { return }
         setSelection(nil)
     }
 
-    /// Hover changes are ignored when the mouse didn't move: then it's the list
-    /// that scrolled under it (because of the arrow keys), and the keyboard wins.
-    private func mouseMoved(to mouse: NSPoint) -> Bool {
-        defer { lastMouse = mouse }
-        return mouse != lastMouse
+    private func mouseLeads(at mouse: NSPoint) -> Bool {
+        if mouse != lastMouse { keyboardLeads = false }
+        lastMouse = mouse
+        return !keyboardLeads
     }
 
     /// Only assigns on a real change, so hovering within one item doesn't
     /// redraw the list on every mouse movement.
-    private func setSelection(_ value: Int?) {
+    private func setSelection(_ value: ID?) {
         if selection != value { selection = value }
     }
 }

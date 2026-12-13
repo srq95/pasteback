@@ -10,6 +10,10 @@ final class HistoryPanel: NSPanel {
     }
 
     var onKey: ((Key) -> Void)?
+    /// Whether there's search text, which Backspace then edits.
+    var isSearching: () -> Bool = { true }
+    /// Called when the list is scrolled with the wheel or trackpad.
+    var onScroll: (() -> Void)?
     /// Called when the panel loses focus, for example after a click elsewhere.
     var onResignKey: (() -> Void)?
 
@@ -50,7 +54,25 @@ final class HistoryPanel: NSPanel {
             onKey?(key)
             return
         }
+        if event.type == .keyDown, isPlainDelete(event), !isSearching(), !isComposingText {
+            // Holding Backspace to clear a search stops here: only a new press
+            // deletes an item.
+            if !event.isARepeat { onKey?(.delete) }
+            return
+        }
+        if event.type == .scrollWheel { onScroll?() }
         super.sendEvent(event)
+    }
+
+    private func isPlainDelete(_ event: NSEvent) -> Bool {
+        (event.keyCode == 51 || event.keyCode == 117)
+            && event.modifierFlags.isDisjoint(with: [.command, .control, .option, .shift])
+    }
+
+    /// An input method (Japanese, Chinese…) has unfinished text in the search
+    /// field, which isn't part of the search yet.
+    private var isComposingText: Bool {
+        (firstResponder as? NSTextView)?.hasMarkedText() ?? false
     }
 
     /// PasteBack has no Edit menu (it lives in the menu bar), so the standard
@@ -70,8 +92,8 @@ final class HistoryPanel: NSPanel {
         return super.performKeyEquivalent(with: event)
     }
 
-    /// Keys the panel handles itself. Everything else (letters, digits,
-    /// Delete, ⌘A…) goes to the search field.
+    /// Keys the panel always handles itself. Everything else (letters, digits,
+    /// ⌘A…) goes to the search field; plain Backspace only while searching.
     private static func key(for event: NSEvent) -> Key? {
         let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
         switch event.keyCode {

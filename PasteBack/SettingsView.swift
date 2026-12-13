@@ -289,7 +289,7 @@ private struct ShortcutsTab: View {
         (["⌘", "1–9"], "Paste that item instantly"),
         (["↑", "↓"], "Move the highlight"),
         (["⌘", "P"], "Pin or unpin"),
-        (["⌘", "⌫"], "Delete the item"),
+        (["⌫"], "Delete the item (⌘⌫ while searching)"),
         (["⌘", "Y"], "Preview in full"),
         (["esc"], "Clear the search, then close"),
         (["A–Z"], "Just type to search"),

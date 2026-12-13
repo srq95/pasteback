@@ -30,12 +30,12 @@ final class PanelController {
     private let history: HistoryStore
     private let watcher: ClipboardWatcher
     private let paster = Paster()
-    private let model = PanelModel()
+    let model: HistoryPanelModel
     private let defaults: UserDefaults
     private let idleDelay: TimeInterval
 
     // Built on first use and freed again when idle (see `scheduleIdleRelease`).
-    private var panelStorage: HistoryPanel?
+    private(set) var panelStorage: HistoryPanel?
     private var previewStorage: PreviewPanel?
     private var idleRelease: DispatchWorkItem?
 
@@ -64,6 +64,7 @@ final class PanelController {
         registersShortcut: Bool = true
     ) {
         self.history = history
+        self.model = HistoryPanelModel { query in SearchMatch.filter(history.items, query: query).map(\.id) }
         self.watcher = watcher
         self.defaults = defaults
         Preference.registerDefaults(in: defaults)
@@ -160,9 +161,10 @@ final class PanelController {
         paster.paste()
     }
 
-    private func delete(_ item: ClipItem) {
-        history.delete(item)
-        model.keepInRange(count: visibleItems.count)
+    private func delete(_ item: ClipItem, usingKeyboard: Bool) {
+        let content = history.content(of: item) // before an image's file is gone
+        model.remove(item.id, usingKeyboard: usingKeyboard) { history.delete(item) }
+        if let content { watcher.removeFromClipboard(content) }
     }
 
     /// The items shown: all of them, or the ones matching the search.
@@ -171,20 +173,21 @@ final class PanelController {
     }
 
     private var selectedItem: ClipItem? {
-        let items = visibleItems
-        return model.selection.flatMap { items.indices.contains($0) ? items[$0] : nil }
+        visibleItems.first { $0.id == model.selection }
     }
 
     private func handle(_ key: HistoryPanel.Key) {
-        let count = visibleItems.count
         switch key {
-        case .up: model.move(by: -1, count: count)
-        case .down: model.move(by: 1, count: count)
+        case .up: model.move(by: -1)
+        case .down: model.move(by: 1)
         case .dismiss: if model.escape() == .close { hide() }
         case .choose: selectedItem.map { choose($0) }
         case .choosePlain: selectedItem.map { choose($0, plainText: true) }
-        case .delete: selectedItem.map(delete)
-        case .togglePin: selectedItem.map(history.togglePin)
+        case .delete: selectedItem.map { delete($0, usingKeyboard: true) }
+        case .togglePin:
+            guard let item = selectedItem else { return }
+            history.togglePin(item)
+            model.followSelection()
         case .preview: togglePreview()
         case .quick(let index):
             let items = visibleItems
@@ -199,7 +202,7 @@ final class PanelController {
             actions: .init(
                 choose: { [weak self] in self?.choose($0) },
                 togglePin: { [weak self] in self?.history.togglePin($0) },
-                delete: { [weak self] in self?.delete($0) },
+                delete: { [weak self] in self?.delete($0, usingKeyboard: false) },
                 preview: { [weak self] _ in self?.togglePreview() }
             )
         )
@@ -207,6 +210,8 @@ final class PanelController {
         hosting.frame.size = HistoryPanelView.size
         let panel = HistoryPanel(contentView: hosting)
         panel.onKey = { [weak self] in self?.handle($0) }
+        panel.isSearching = { [weak self] in self?.model.query.isEmpty == false }
+        panel.onScroll = { [weak self] in self?.model.scrolled() }
         panel.onResignKey = { [weak self] in self?.hide() }
         return panel
     }

@@ -28,9 +28,13 @@ AppKit, macOS 14+). Plan and decisions: `docs/plan.md`. Users read `README.md`.
 ```sh
 xcodegen generate                      # project.yml → PasteBack.xcodeproj (not committed)
 xcodebuild -project PasteBack.xcodeproj -scheme PasteBack -destination 'platform=macOS' \
+  -parallel-testing-enabled NO \
   -derivedDataPath build.noindex test  # build.noindex: Spotlight skips it, so test
                                        # builds don't show up in Launchpad
 ```
+
+Keep parallel testing off: tests that open panels take keyboard focus from
+each other, and the history panel closes when it loses focus.
 
 To try a change, build Release and install it to `/Applications/PasteBack.app`
 (quit the running copy first). Signing uses `Config/Local.xcconfig`

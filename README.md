@@ -11,7 +11,7 @@ one to paste it into the app you're using.
 
 <p align="center"><img src="docs/screenshots/preview.jpg" alt="The PasteBack panel with a preview of a copied image beside it"></p>
 
-> **Status:** v0.2.0. PasteBack updates itself from this version on.
+> **Status:** v0.2.1. PasteBack updates itself (since v0.2.0).
 
 ## Features
 
@@ -20,7 +20,7 @@ one to paste it into the app you're using.
 - **↩** pastes into the app you're using, **⇧↩** pastes as plain text,
   **⌘1–⌘9** paste instantly
 - **⌘P** pins an item: pinned items stay at the top and survive Clear History
-- **⌘⌫** deletes an item; deleted text is also erased from disk
+- **⌫** deletes an item (**⌘⌫** while searching); deleted text is also erased from disk
 - Shows which app each copy came from
 - Liquid Glass look on macOS 26 and later, or a calmer Classic look
 - Pause saving from the menu bar, for example while handling passwords

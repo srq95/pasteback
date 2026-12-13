@@ -12,6 +12,12 @@ enum ClipContent: Equatable {
 }
 
 extension ClipContent {
+    /// The same thing, whether or not the text kept its formatting.
+    func isSame(as other: ClipContent) -> Bool {
+        if case .text(let text, _) = self, case .text(let otherText, _) = other { return text == otherText }
+        return self == other
+    }
+
     enum ReadResult: Equatable {
         case content(ClipContent)
         /// Readable, but bigger than PasteBack keeps.

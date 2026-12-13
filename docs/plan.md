@@ -127,7 +127,8 @@ each part is committed locally. Nothing is pushed until C1 is approved.
 
 ### Decisions and status (7 Dec 2026)
 
-- Search: yes. Panel actions moved to ⌘1–⌘9, ⌘P, ⌘⌫, ⌘Y.
+- Search: yes. Panel actions moved to ⌘1–⌘9, ⌘P, ⌘⌫, ⌘Y. Since 0.2.1,
+  plain ⌫ also deletes while the search is empty.
 - Forget history: default **when the Mac shuts down or restarts**; pinned
   items are kept unless "Forget pinned items too" is on.
 - Distribution: free for now (no paid Apple Developer account).
