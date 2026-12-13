@@ -70,49 +70,74 @@ struct PreviewPlacementTests {
 @MainActor
 struct PanelSelectionTests {
     @Test func startsAtTheNewestItem() {
-        #expect(PanelModel().selection == 0)
+        #expect(PanelModel { _ in Array(0..<5) }.selection == 0)
     }
 
     @Test func movesDownAndUp() {
-        let model = PanelModel()
-        model.move(by: 1, count: 5)
-        model.move(by: 1, count: 5)
-        model.move(by: -1, count: 5)
+        let model = PanelModel { _ in Array(0..<5) }
+        model.move(by: 1)
+        model.move(by: 1)
+        model.move(by: -1)
 
         #expect(model.selection == 1)
     }
 
     @Test func stopsAtTheTopAndBottom() {
-        let model = PanelModel()
-        model.move(by: -1, count: 3)
+        let model = PanelModel { _ in Array(0..<5) }
+        model.move(by: -1)
         #expect(model.selection == 0)
 
-        for _ in 0..<10 { model.move(by: 1, count: 3) }
-        #expect(model.selection == 2)
+        for _ in 0..<10 { model.move(by: 1) }
+        #expect(model.selection == 4)
     }
 
     @Test func staysValidWhenTheListIsEmpty() {
-        let model = PanelModel()
-        model.move(by: 1, count: 0)
+        let model = PanelModel<Int> { _ in [] }
+        model.move(by: 1)
 
         #expect(model.selection == nil)
     }
 
-    @Test func selectionStaysInRangeAfterTheLastItemIsDeleted() {
-        let model = PanelModel()
-        model.move(by: 2, count: 3)
+    /// (deleted item, the one highlighted next)
+    @Test(arguments: [(0, 1), (2, 3), (4, 3)])
+    func deletingTheHighlightedItemHighlightsItsNeighbor(deleted: Int, next: Int) {
+        var items = Array(0..<5)
+        let model = PanelModel { _ in items }
+        model.hover(deleted, mouse: .zero)
 
-        model.keepInRange(count: 2)
+        model.remove(deleted, usingKeyboard: true) { items.removeAll { $0 == deleted } }
 
-        #expect(model.selection == 1)
+        #expect(model.selection == next)
+    }
+
+    @Test func deletingTheOnlyItemLeavesNothingHighlighted() {
+        var items = [7]
+        let model = PanelModel { _ in items }
+
+        model.remove(7, usingKeyboard: true) { items = [] }
+
+        #expect(model.selection == nil)
+    }
+
+    /// Something copied while the panel is open shifts every position.
+    @Test func theHighlightStaysOnItsItemWhenTheListShifts() {
+        var items = [1, 2, 3]
+        let model = PanelModel { _ in items }
+        model.move(by: 1)
+
+        items.insert(9, at: 0)
+        #expect(model.selection == 2)
+
+        model.move(by: 1)
+        #expect(model.selection == 3)
     }
 
     @Test func onlyKeyboardMovesAskTheListToScroll() {
-        let model = PanelModel()
-        model.hover(index: 3, mouse: NSPoint(x: 1, y: 1))
+        let model = PanelModel { _ in Array(0..<5) }
+        model.hover(3, mouse: NSPoint(x: 1, y: 1))
         #expect(model.scrollTarget == nil)
 
-        model.move(by: 1, count: 5)
+        model.move(by: 1)
         #expect(model.scrollTarget == 4)
     }
 }
@@ -120,8 +145,8 @@ struct PanelSelectionTests {
 @MainActor
 struct PanelHoverTests {
     @Test func movingTheMouseOverAnItemSelectsIt() {
-        let model = PanelModel()
-        model.hover(index: 2, mouse: NSPoint(x: 10, y: 10))
+        let model = PanelModel { _ in Array(0..<5) }
+        model.hover(2, mouse: NSPoint(x: 10, y: 10))
 
         #expect(model.selection == 2)
     }
@@ -129,9 +154,9 @@ struct PanelHoverTests {
     /// Moving the mouse off an item, into empty space or out of the panel,
     /// removes the highlight.
     @Test func movingTheMouseOffAnItemClearsTheHighlight() {
-        let model = PanelModel()
-        model.hover(index: 2, mouse: NSPoint(x: 10, y: 10))
-        model.hoverEnded(index: 2, mouse: NSPoint(x: 10, y: 60))
+        let model = PanelModel { _ in Array(0..<5) }
+        model.hover(2, mouse: NSPoint(x: 10, y: 10))
+        model.hoverEnded(2, mouse: NSPoint(x: 10, y: 60))
 
         #expect(model.selection == nil)
     }
@@ -139,20 +164,20 @@ struct PanelHoverTests {
     /// Going from one item straight to the next: the old item's "ended" can
     /// arrive after the new item's hover. It must not clear the new one.
     @Test func movingToTheNextItemKeepsItHighlighted() {
-        let model = PanelModel()
-        model.hover(index: 2, mouse: NSPoint(x: 10, y: 10))
-        model.hover(index: 3, mouse: NSPoint(x: 10, y: 20))
-        model.hoverEnded(index: 2, mouse: NSPoint(x: 10, y: 21))
+        let model = PanelModel { _ in Array(0..<5) }
+        model.hover(2, mouse: NSPoint(x: 10, y: 10))
+        model.hover(3, mouse: NSPoint(x: 10, y: 20))
+        model.hoverEnded(2, mouse: NSPoint(x: 10, y: 21))
 
         #expect(model.selection == 3)
     }
 
     @Test func arrowKeysContinueFromTheLastHoveredItem() {
-        let model = PanelModel()
-        model.hover(index: 2, mouse: NSPoint(x: 10, y: 10))
-        model.hoverEnded(index: 2, mouse: NSPoint(x: 10, y: 60))
+        let model = PanelModel { _ in Array(0..<5) }
+        model.hover(2, mouse: NSPoint(x: 10, y: 10))
+        model.hoverEnded(2, mouse: NSPoint(x: 10, y: 60))
 
-        model.move(by: 1, count: 5)
+        model.move(by: 1)
 
         #expect(model.selection == 3)
     }
@@ -160,20 +185,42 @@ struct PanelHoverTests {
     /// When the list scrolls under a mouse that hasn't moved, the item that
     /// ends up under it must not steal or clear the keyboard selection.
     @Test func ignoresHoverWhenOnlyTheListMovedUnderAStillMouse() {
-        let model = PanelModel()
-        model.hover(index: 0, mouse: NSPoint(x: 10, y: 10))
-        model.move(by: 1, count: 5)
-        model.move(by: 1, count: 5)
+        let model = PanelModel { _ in Array(0..<5) }
+        model.hover(0, mouse: NSPoint(x: 10, y: 10))
+        model.move(by: 1)
+        model.move(by: 1)
 
-        model.hoverEnded(index: 0, mouse: NSPoint(x: 10, y: 10))
-        model.hover(index: 1, mouse: NSPoint(x: 10, y: 10))
+        model.hoverEnded(0, mouse: NSPoint(x: 10, y: 10))
+        model.hover(1, mouse: NSPoint(x: 10, y: 10))
 
         #expect(model.selection == 2)
     }
 
+    /// Both events of a move between items can report the same mouse position.
+    @Test func enteringTheNextItemWhereTheLastOneEndedHighlightsIt() {
+        let model = PanelModel { _ in Array(0..<5) }
+        model.hover(2, mouse: NSPoint(x: 10, y: 10))
+        model.hoverEnded(2, mouse: NSPoint(x: 10, y: 20))
+        model.hover(3, mouse: NSPoint(x: 10, y: 20))
+
+        #expect(model.selection == 3)
+    }
+
+    /// Scrolling with the trackpad moves other items under the mouse.
+    @Test func scrollingHighlightsTheItemUnderAStillMouse() {
+        let model = PanelModel { _ in Array(0..<5) }
+        model.hover(0, mouse: NSPoint(x: 10, y: 10))
+        model.move(by: 1)
+
+        model.scrolled()
+        model.hover(4, mouse: NSPoint(x: 10, y: 10))
+
+        #expect(model.selection == 4)
+    }
+
     @Test func resetStartsFreshAtTheTop() {
-        let model = PanelModel()
-        model.move(by: 1, count: 5)
+        let model = PanelModel { _ in Array(0..<5) }
+        model.move(by: 1)
         let before = model.openCount
 
         model.reset()
@@ -183,7 +230,7 @@ struct PanelHoverTests {
     }
 
     @Test func resetFixesTheTimeThatTimestampsAreShownRelativeTo() {
-        let model = PanelModel()
+        let model = PanelModel { _ in Array(0..<5) }
         let opened = Date(timeIntervalSince1970: 1_000_000)
 
         model.reset(now: opened)
@@ -277,10 +324,10 @@ enum Mods: Sendable {
 
 @MainActor
 struct PanelSearchTests {
-    let model = PanelModel()
+    let model = PanelModel { _ in Array(0..<5) }
 
     @Test func typingResetsTheHighlightToTheFirstMatch() {
-        model.move(by: 3, count: 5)
+        model.move(by: 3)
         model.query = "a"
 
         #expect(model.selection == 0)

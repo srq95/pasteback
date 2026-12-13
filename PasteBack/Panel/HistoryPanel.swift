@@ -10,6 +10,8 @@ final class HistoryPanel: NSPanel {
     }
 
     var onKey: ((Key) -> Void)?
+    /// Called when the list is scrolled with the wheel or trackpad.
+    var onScroll: (() -> Void)?
     /// Called when the panel loses focus, for example after a click elsewhere.
     var onResignKey: (() -> Void)?
 
@@ -50,6 +52,7 @@ final class HistoryPanel: NSPanel {
             onKey?(key)
             return
         }
+        if event.type == .scrollWheel { onScroll?() }
         super.sendEvent(event)
     }
 

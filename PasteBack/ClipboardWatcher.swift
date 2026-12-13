@@ -93,6 +93,18 @@ final class ClipboardWatcher {
         lastChangeCount = pasteboard.changeCount
     }
 
+    /// Empties the clipboard if it still holds this content, so something
+    /// deleted from the history can't be pasted anymore. Leaves anything else
+    /// on the clipboard alone.
+    func removeFromClipboard(_ content: ClipContent) {
+        guard case .content(let current) = ClipContent.read(
+            from: pasteboard, maxTextLength: Self.maxTextLength, maxImageBytes: Self.maxImageBytes,
+            maxImagePixels: maxImagePixels
+        ), current.isSame(as: content) else { return }
+        pasteboard.clearContents()
+        lastChangeCount = pasteboard.changeCount
+    }
+
     /// Checks once for a new copy.
     func poll() {
         let changeCount = pasteboard.changeCount

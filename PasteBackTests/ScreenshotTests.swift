@@ -18,7 +18,7 @@ struct ScreenshotTests {
 
     @Test func panel() async throws {
         let (history, model) = try sampleHistory()
-        model.move(by: 1, count: history.items.count)
+        model.move(by: 1)
         try await shoot("panel", size: HistoryPanelView.size) { origin in
             [try panelWindow(history, model, at: origin)]
         }
@@ -42,7 +42,7 @@ struct ScreenshotTests {
     @Test func preview() async throws {
         let (history, model) = try sampleHistory()
         let imageIndex = try #require(history.items.firstIndex { $0.kind == .image })
-        model.move(by: imageIndex, count: history.items.count)
+        model.move(by: imageIndex)
         let gap = PanelPlacement.previewGap
         let size = CGSize(width: HistoryPanelView.size.width + gap + PreviewView.size.width, height: HistoryPanelView.size.height)
         try await shoot("preview", size: size) { origin in
@@ -96,7 +96,7 @@ struct ScreenshotTests {
 
     // MARK: Sample data
 
-    func sampleHistory() throws -> (HistoryStore, PanelModel) {
+    func sampleHistory() throws -> (HistoryStore, HistoryPanelModel) {
         let history = HistoryStore(container: try HistoryStore.makeContainer(inMemory: true), limit: 50)
         let now = Date.now
         func add(_ content: ClipContent, from app: String, minutesAgo: Double, pinned: Bool = false) {
@@ -113,7 +113,7 @@ struct ScreenshotTests {
         add(.text("git commit -m \"Add search to the clipboard panel\""), from: "com.apple.Terminal", minutesAgo: 7)
         add(.text("https://github.com/srq95/pasteback"), from: "com.apple.Safari", minutesAgo: 3)
         add(.text("Can we move the design review to Thursday at 3 pm?"), from: "com.apple.MobileSMS", minutesAgo: 0.2)
-        let model = PanelModel()
+        let model = PanelModel { query in SearchMatch.filter(history.items, query: query).map(\.id) }
         model.reset(now: now)
         return (history, model)
     }
@@ -149,7 +149,7 @@ struct ScreenshotTests {
         return hosting
     }
 
-    func panelWindow(_ history: HistoryStore, _ model: PanelModel, at origin: NSPoint, dark: Bool = true) throws -> NSWindow {
+    func panelWindow(_ history: HistoryStore, _ model: HistoryPanelModel, at origin: NSPoint, dark: Bool = true) throws -> NSWindow {
         let view = HistoryPanelView(history: history, model: model, actions: .init(choose: { _ in }, togglePin: { _ in }, delete: { _ in }, preview: { _ in }))
         let panel = HistoryPanel(contentView: hosting(view, HistoryPanelView.size))
         panel.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)

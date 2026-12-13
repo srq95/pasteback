@@ -47,6 +47,9 @@ final class ClipItem {
     }
 }
 
+/// The panel's highlight, tracking history items.
+typealias HistoryPanelModel = PanelModel<PersistentIdentifier>
+
 /// The clipboard history: pinned items first, then newest first, no
 /// duplicates, saved to disk. Images are kept as PNG files next to it.
 @MainActor
@@ -167,6 +170,7 @@ final class HistoryStore {
     }
 
     func delete(_ item: ClipItem) {
+        guard items.contains(where: { $0.id == item.id }) else { return } // already gone
         remove([item])
     }
 

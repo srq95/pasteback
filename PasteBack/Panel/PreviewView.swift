@@ -8,13 +8,13 @@ struct PreviewView: View {
     private static let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
 
     let history: HistoryStore
-    let model: PanelModel
+    let model: HistoryPanelModel
 
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.default
 
     var body: some View {
         let items = SearchMatch.filter(history.items, query: model.query)
-        let item = model.selection.flatMap { items.indices.contains($0) ? items[$0] : nil }
+        let item = items.first { $0.id == model.selection }
 
         Group {
             if let item {

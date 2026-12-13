@@ -12,7 +12,7 @@ struct HistoryPanelView: View {
     }
 
     let history: HistoryStore
-    @Bindable var model: PanelModel
+    @Bindable var model: HistoryPanelModel
     let actions: Actions
     @FocusState private var searchFocused: Bool
 
@@ -118,22 +118,24 @@ struct HistoryPanelView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
+                    // Rows are identified by their item. With the position as
+                    // identity, deleting one left its row on screen and
+                    // removed the last row instead.
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         HistoryRow(
                             item: item,
                             history: history,
                             age: Self.age(of: item, at: model.openedAt),
                             position: index,
-                            isSelected: index == model.selection,
+                            isSelected: item.id == model.selection,
                             actions: actions
                         )
                         .padding(.vertical, 2) // the gap belongs to a row, so hover doesn't flicker
                         .contentShape(Rectangle())
-                        .id(index)
                         .onContinuousHover { phase in
                             switch phase {
-                            case .active: model.hover(index: index, mouse: NSEvent.mouseLocation)
-                            case .ended: model.hoverEnded(index: index, mouse: NSEvent.mouseLocation)
+                            case .active: model.hover(item.id, mouse: NSEvent.mouseLocation)
+                            case .ended: model.hoverEnded(item.id, mouse: NSEvent.mouseLocation)
                             }
                         }
                         .onTapGesture { actions.choose(item) }
