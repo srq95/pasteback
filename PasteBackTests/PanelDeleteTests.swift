@@ -194,11 +194,24 @@ struct PanelDeleteTests {
         controller.show()
         let panel = try #require(controller.panelStorage)
         panel.setFrameOrigin(NSPoint(x: -5000, y: 0))
+        // Whoever is using this Mac may be typing or clicking elsewhere:
+        // keep that from closing the panel or pressing its keys.
+        panel.onResignKey = nil
+        Self.ignoreRealKeys
         try await settle()
         controller.model.reset()
         try await settle()
         return panel
     }
+
+    /// Keys sent by these tests have a timestamp of 0; real ones don't.
+    private static let ignoreRealKeys: Void = {
+        NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { event in
+            guard event.timestamp != 0 else { return event }
+            print("IGNORED a real key press during the tests")
+            return nil
+        }
+    }()
 
     private func press(_ panel: HistoryPanel, key: UInt16, _ modifiers: NSEvent.ModifierFlags = [], _ characters: String = "", isRepeat: Bool = false, throughApp: Bool = false) {
         let event = NSEvent.keyEvent(

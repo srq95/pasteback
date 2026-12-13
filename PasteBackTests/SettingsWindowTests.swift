@@ -73,4 +73,23 @@ struct SettingsFirstOpenTests {
         print("General: first open \(Int(firstOpen)), after switching back \(Int(afterSwitching))")
         #expect(abs(firstOpen - afterSwitching) < 1)
     }
+
+    /// Measurements arrive in a varying order; every order must fit.
+    @Test func everyOpeningHasTheSameSize() async throws {
+        let history = HistoryStore(container: try HistoryStore.makeContainer(inMemory: true))
+        let excluded = ExcludedApps(defaults: try #require(UserDefaults(suiteName: UUID().uuidString)))
+        var heights: [Int] = []
+        for _ in 0..<40 {
+            let controller = SettingsWindowController {
+                SettingsView(history: history, excluded: excluded, forgetting: ForgetScheduler(history: history))
+            }
+            controller.show()
+            try await Task.sleep(for: .milliseconds(250))
+            let window = try #require(controller.currentWindow)
+            heights.append(Int(window.frame.height))
+            window.close()
+        }
+        print("Openings: \(Dictionary(grouping: heights, by: \.self).mapValues(\.count))")
+        #expect(Set(heights).count == 1)
+    }
 }

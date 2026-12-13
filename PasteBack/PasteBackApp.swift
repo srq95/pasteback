@@ -33,7 +33,10 @@ struct PasteBackApp: App {
             limit: UserDefaults.standard.integer(forKey: HistoryStore.limitKey)
         )
         let excluded = ExcludedApps()
-        let watcher = ClipboardWatcher(isExcluded: { excluded.contains($0) }) {
+        let watcher = ClipboardWatcher(
+            isExcluded: { excluded.contains($0) },
+            skipsPrivateBrowsing: { UserDefaults.standard.bool(forKey: PrivateCopy.storageKey) }
+        ) {
             history.add($0.content, sourceAppID: $0.sourceAppID)
         }
         watcher.start()

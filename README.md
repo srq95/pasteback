@@ -11,21 +11,25 @@ one to paste it into the app you're using.
 
 <p align="center"><img src="docs/screenshots/preview.jpg" alt="The PasteBack panel with a preview of a copied image beside it"></p>
 
-> **Status:** v0.2.1. PasteBack updates itself (since v0.2.0).
+> **Status:** v0.3.0. PasteBack updates itself (since v0.2.0).
 
 ## Features
 
-- **Ctrl+Cmd+V** opens your recent copies at the mouse pointer: text (with
+- **Ctrl+Cmd+V** opens your recent copies right where you are: text (with
   formatting), images and files from Finder
 - **↩** pastes into the app you're using, **⇧↩** pastes as plain text,
   **⌘1–⌘9** paste instantly
 - **⌘P** pins an item: pinned items stay at the top and survive Clear History
+- The panel opens at your typing cursor, with an arrow pointing at it, or at
+  the mouse in apps that don't share the cursor's position (Settings > General)
 - **⌫** deletes an item (**⌘⌫** while searching); deleted text is also erased from disk
 - Shows which app each copy came from
 - Liquid Glass look on macOS 26 and later, or a calmer Classic look
 - Pause saving from the menu bar, for example while handling passwords
 - Skips passwords that password managers mark as concealed; history stays
   on your Mac and out of backups
+- Skips copies made in private browsing windows (Safari, Chrome and Firefox;
+  Safari and Chrome need macOS 26 or later; can be turned off)
 - Type to search; ⌘Y previews an item in full
 - Exclude apps (password managers are suggested), and forget history
   automatically on shutdown, on quit, or after a day, week or month

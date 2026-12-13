@@ -2,8 +2,8 @@ import AppKit
 import KeyboardShortcuts
 import SwiftUI
 
-/// Shows the shortcut as key caps. "Change…" listens for the next key
-/// combination you press; quick picks set common choices in one click.
+/// The shortcut's Settings rows. "Change…" listens for the next key combination
+/// you press; the menu sets a common choice in one click.
 struct ShortcutRecorder: View {
     let name: KeyboardShortcuts.Name
 
@@ -14,10 +14,27 @@ struct ShortcutRecorder: View {
     @State private var listener = KeyListener()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            display
-            feedback
-            quickPicks
+        Group {
+            SettingRow("Shortcut", detail: feedback, symbol: "keyboard") {
+                HStack(spacing: 10) {
+                    keys
+                    if isRecording {
+                        Button("Cancel", action: stopRecording)
+                            .keyboardShortcut(.cancelAction)
+                    } else {
+                        Button("Change…", action: startRecording)
+                    }
+                }
+            }
+            SettingPicker("Suggested shortcuts", detail: "Ready to use in one click.", symbol: "sparkles", selection: suggestion) {
+                if let current, !ShortcutRules.suggestions.contains(current) {
+                    Text("Custom").tag(Optional(current))
+                    Divider()
+                }
+                ForEach(ShortcutRules.suggestions, id: \.self) { shortcut in
+                    Text(label(for: shortcut)).tag(Optional(shortcut))
+                }
+            }
         }
         .onAppear {
             current = KeyboardShortcuts.getShortcut(for: name)
@@ -26,82 +43,37 @@ struct ShortcutRecorder: View {
         .onDisappear(perform: stopRecording)
     }
 
-    // MARK: The big display
-
-    private var display: some View {
-        HStack(spacing: 12) {
-            Group {
-                if isRecording {
-                    HStack(spacing: 6) {
-                        if heldModifiers.isEmpty {
-                            Text("Press the keys you want to use…")
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(Color.accentColor)
-                        } else {
-                            KeyCaps(caps: ShortcutRules.keyCaps(modifiers: heldModifiers) + ["…"], isLive: true)
-                        }
-                    }
-                } else if let current {
-                    KeyCaps(caps: ShortcutRules.keyCaps(current))
-                } else {
-                    Text("No shortcut").foregroundStyle(.secondary)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            if isRecording {
-                Button("Cancel", action: stopRecording)
-                    .keyboardShortcut(.cancelAction)
-            } else {
-                Button("Change…", action: startRecording)
-                    .buttonStyle(.borderedProminent)
-            }
-        }
-        .padding(.horizontal, 14)
-        .frame(height: 58)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.primary.opacity(isRecording ? 0.06 : 0.035))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isRecording ? Color.accentColor : .primary.opacity(0.1), lineWidth: isRecording ? 2 : 0.5)
-        )
-        .animation(.easeOut(duration: 0.15), value: isRecording)
-    }
-
     @ViewBuilder
-    private var feedback: some View {
-        switch message {
-        case .ok:
-            if isRecording {
-                Label("Hold ⌘, ⌃ or ⌥ and press a key. Esc cancels.", systemImage: "keyboard")
-                    .foregroundStyle(.secondary)
+    private var keys: some View {
+        if isRecording {
+            if heldModifiers.isEmpty {
+                Text("Press keys…").foregroundStyle(Color.accentColor)
+            } else {
+                KeyCaps(caps: ShortcutRules.keyCaps(modifiers: heldModifiers) + ["…"], isLive: true)
             }
-        case .warning(let text):
-            Label(text, systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
-        case .notAllowed(let text):
-            Label(text, systemImage: "xmark.octagon.fill")
-                .foregroundStyle(.red)
+        } else if let current {
+            KeyCaps(caps: ShortcutRules.keyCaps(current))
+        } else {
+            Text("None").foregroundStyle(.secondary)
         }
     }
 
-    private var quickPicks: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Quick picks")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-            HStack(spacing: 8) {
-                ForEach(ShortcutRules.suggestions, id: \.self) { shortcut in
-                    QuickPick(
-                        shortcut: shortcut,
-                        isRecommended: shortcut == name.defaultShortcut,
-                        isSelected: shortcut == current
-                    ) { apply(shortcut) }
-                }
-            }
+    private var feedback: String {
+        switch message {
+        case .ok: isRecording ? "Hold ⌘, ⌃ or ⌥ and press a key. Esc cancels." : "Works in every app."
+        case .warning(let text), .notAllowed(let text): text
         }
+    }
+
+    private var suggestion: Binding<KeyboardShortcuts.Shortcut?> {
+        Binding(get: { current }, set: { if let chosen = $0 { apply(chosen) } })
+    }
+
+    private func label(for shortcut: KeyboardShortcuts.Shortcut) -> String {
+        let keys = ShortcutRules.keyCaps(shortcut).joined()
+        if shortcut == name.defaultShortcut { return "\(keys)  Recommended" }
+        if case .warning = ShortcutRules.check(shortcut) { return "\(keys)  Used by some apps" }
+        return keys
     }
 
     // MARK: Recording
@@ -173,7 +145,7 @@ private final class KeyListener {
 struct KeyCaps: View {
     let caps: [String]
     var isLive = false
-    var size: CGFloat = 15
+    var size: CGFloat = 11
 
     var body: some View {
         HStack(spacing: 5) {
@@ -196,49 +168,5 @@ struct KeyCaps: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(caps.joined(separator: " "))
-    }
-}
-
-/// A one-click shortcut choice.
-private struct QuickPick: View {
-    let shortcut: KeyboardShortcuts.Shortcut
-    let isRecommended: Bool
-    let isSelected: Bool
-    let action: () -> Void
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 5) {
-                KeyCaps(caps: ShortcutRules.keyCaps(shortcut), size: 11)
-                Text(isRecommended ? "Recommended" : caption)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(isSelected ? Color.accentColor : .secondary)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 9)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isSelected ? AnyShapeStyle(Color.accentColor.opacity(0.12))
-                                     : AnyShapeStyle(.primary.opacity(isHovered ? 0.07 : 0.035)))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 1.5)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
-        .accessibilityLabel(ShortcutRules.keyCaps(shortcut).joined(separator: " "))
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private var caption: String {
-        switch ShortcutRules.check(shortcut) {
-        case .ok: "No conflicts"
-        case .warning: "Has conflicts"
-        case .notAllowed: "Not allowed"
-        }
     }
 }
