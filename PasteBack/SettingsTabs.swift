@@ -30,7 +30,7 @@ struct GeneralTab: View {
                               symbol: "menubar.rectangle", isOn: $showInMenuBar)
                 SettingToggle("Save memory when idle", detail: "Frees memory a few minutes after you last used it.",
                               symbol: "memorychip", isOn: $saveMemoryWhenIdle)
-                SettingToggle("Check for updates", detail: "Once a day. You choose whether to install.",
+                SettingToggle("Check for updates automatically", detail: "Once a day. You choose whether to install.",
                               symbol: "arrow.down.circle", isOn: $checkForUpdates)
                     .onChange(of: checkForUpdates) { _, on in Updates.shared?.checksAutomatically = on }
             }
@@ -52,6 +52,9 @@ struct AppearanceTab: View {
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.default
 
     var body: some View {
+        // Read here, not inside ForEach: there, SwiftUI missed the change back
+        // to Liquid Glass and the tiles kept showing Classic as selected.
+        let selected = appearance.effective()
         SettingsForm {
             // The one choice shown as pictures: the look is what you're choosing.
             Section(Appearance.isGlassAvailable ? "Panel and menu style" : "Panel and menu style (Liquid Glass needs macOS 26)") {
@@ -59,7 +62,7 @@ struct AppearanceTab: View {
                     ForEach(Appearance.allCases) { option in
                         AppearanceTile(
                             option: option,
-                            isSelected: appearance.effective() == option,
+                            isSelected: selected == option,
                             isAvailable: option != .liquidGlass || Appearance.isGlassAvailable
                         ) { appearance = option }
                     }
@@ -332,16 +335,18 @@ struct AboutTab: View {
                     .interpolation(.high)
                     .frame(width: 88, height: 88)
                     .accessibilityHidden(true)
-                Text("PasteBack").font(.title2.weight(.semibold))
-                Text("Your clipboard history, a shortcut away.").foregroundStyle(.secondary)
+                VStack(spacing: 4) {
+                    Text("PasteBack").font(.system(size: 20, weight: .semibold))
+                    Text("Version \(version)").foregroundStyle(.secondary)
+                }
+                Button("Check for Updates…") { Updates.shared?.checkForUpdates() }
+                    .controlSize(.large)
+                    .padding(.top, 6)
             }
-            .padding(.top, 20)
+            .padding(.top, 24)
 
             SettingsForm {
-                Section("App") {
-                    SettingRow("Version \(version)", symbol: "arrow.down.circle") {
-                        Button("Check for Updates…") { Updates.shared?.checkForUpdates() }
-                    }
+                Section("Links") {
                     link("Website", symbol: "globe", to: "https://srq95.github.io/pasteback/")
                     link("Source code", detail: "Free and open source, MIT License.",
                          symbol: "chevron.left.forwardslash.chevron.right", to: "https://github.com/srq95/pasteback")

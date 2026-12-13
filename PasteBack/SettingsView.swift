@@ -26,16 +26,18 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                ForEach(SettingsTab.allCases) { item in
-                    SettingsTabButton(tab: item, isSelected: tab == item) { tab = item }
+            VStack(spacing: 0) {
+                HStack(spacing: 6) {
+                    ForEach(SettingsTab.allCases) { item in
+                        SettingsTabButton(tab: item, isSelected: tab == item) { tab = item }
+                    }
                 }
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 10)
-            .padding(.bottom, 10)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
 
-            Divider()
+                Divider()
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabBarHeight = $0 }
 
             // The window fits each tab's content, up to `maxContentHeight`;
             // anything taller scrolls. It can also be dragged shorter.
@@ -44,7 +46,6 @@ struct SettingsView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { visibleHeight = $0 }
             .frame(
                 minHeight: Self.minContentHeight,
                 idealHeight: fittedHeight,
@@ -72,7 +73,7 @@ struct SettingsView: View {
     static let minContentHeight: CGFloat = 180
 
     @State private var contentHeight: CGFloat = 0
-    @State private var visibleHeight: CGFloat = 0
+    @State private var tabBarHeight: CGFloat = 0
     @State private var windowRef = WeakWindow()
     private var window: NSWindow? { windowRef.window }
 
@@ -81,10 +82,12 @@ struct SettingsView: View {
     }
 
     /// Grows or shrinks the window to fit the open tab, keeping its top edge
-    /// in place.
+    /// in place. Sets the exact height rather than adding the difference: while
+    /// opening, macOS can briefly make the window just its title bar, and about
+    /// one opening in twenty ended up far too short.
     private func fitWindow(animated: Bool = true) {
-        guard let window, contentHeight > 0, visibleHeight > 0 else { return }
-        WindowFit.resize(window, by: fittedHeight - visibleHeight, animate: animated && window.isVisible)
+        guard let window, contentHeight > 0, tabBarHeight > 0 else { return }
+        WindowFit.fit(window, contentHeight: tabBarHeight + fittedHeight, animate: animated && window.isVisible)
     }
 
     @ViewBuilder
