@@ -36,7 +36,7 @@ struct HistoryPanelView: View {
         }
         .padding(arrow?.edge == .bottom ? .bottom : .top, arrow == nil ? 0 : PanelArrow.height)
         .frame(width: Self.size.width, height: model.layout.height)
-        .surface(appearance, in: shape)
+        .panelSurface(appearance, arrow: arrow)
         .clipShape(shape)
         // Glass lights the top edge only. Without an outline, an arrow at the
         // bottom disappears over a dark window.
