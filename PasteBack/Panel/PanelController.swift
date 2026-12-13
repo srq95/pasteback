@@ -111,7 +111,7 @@ final class PanelController {
         let position = defaults.string(forKey: PanelPosition.storageKey).flatMap(PanelPosition.init) ?? .default
         if position == .caret, let found = locateCaret(),
            let screen = NSScreen.screens.first(where: { $0.visibleFrame.contains(NSPoint(x: found.rect.minX, y: found.rect.midY)) }) {
-            return PanelPlacement.beside(found.rect, showsArrow: found.kind == .caret, visibleFrame: screen.visibleFrame)
+            return PanelPlacement.beside(found.rect, showsArrow: true, visibleFrame: screen.visibleFrame)
         }
         let size = HistoryPanelView.size
         let mouse = NSEvent.mouseLocation

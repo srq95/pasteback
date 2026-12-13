@@ -18,7 +18,7 @@ enum ForgetWhen: String, CaseIterable, Identifiable {
         switch self {
         case .never: "Never"
         case .quit: "When PasteBack quits"
-        case .shutdown: "When the Mac shuts down or restarts"
+        case .shutdown: "At shutdown or restart"
         }
     }
 

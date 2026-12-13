@@ -7,6 +7,7 @@ import OSLog
 @MainActor
 enum CaretLocator {
     struct Found: Equatable {
+        /// `field`: only the text field is known, so where in it is a guess.
         enum Kind { case caret, field }
         var kind: Kind
         /// In AppKit screen coordinates.
@@ -65,9 +66,19 @@ enum CaretLocator {
             return Found(kind: .caret, rect: flipped(caret, primaryHeight: primary.frame.height))
         }
         if let field, reader.isTextField(element), field.width > 1, (1...maxFieldHeight).contains(field.height) {
-            return Found(kind: .field, rect: flipped(field, primaryHeight: primary.frame.height))
+            let spot = estimatedCaret(in: field, charactersBefore: reader.caretPosition(in: element))
+            return Found(kind: .field, rect: flipped(spot, primaryHeight: primary.frame.height))
         }
         return nil
+    }
+
+    /// Roughly where the cursor is in a one-line field that won't say, such as
+    /// Chrome's address bar: from how many characters come before it, at an
+    /// average width. (Measuring the text would be exact, but means reading it.)
+    nonisolated static func estimatedCaret(in field: CGRect, charactersBefore: Int?) -> CGRect {
+        let isOneLine = field.height <= 40
+        let offset = 4 + CGFloat(isOneLine ? charactersBefore ?? 0 : 0) * 7
+        return CGRect(x: min(field.minX + offset, field.maxX - 4), y: field.minY, width: 1, height: field.height)
     }
 
     /// Some apps answer with an empty rectangle, the corner of the screen, or
@@ -128,6 +139,12 @@ enum CaretLocator {
         func isTextField(_ element: AXUIElement) -> Bool {
             let role = value(element, kAXRoleAttribute) as? String
             return [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role)
+        }
+
+        func caretPosition(in element: AXUIElement) -> Int? {
+            guard let range = value(element, kAXSelectedTextRangeAttribute), CFGetTypeID(range) == AXValueGetTypeID() else { return nil }
+            var selection = CFRange()
+            return AXValueGetValue(range as! AXValue, .cfRange, &selection) ? selection.location + selection.length : nil
         }
 
         func caret(in element: AXUIElement) -> CGRect? {

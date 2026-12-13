@@ -58,42 +58,22 @@ struct PanelShape: InsettableShape {
     }
 }
 
-/// The arrow alone, filling a frame of its height and full width.
-struct PanelArrowShape: Shape {
-    static let size = CGSize(width: (PanelArrow.halfWidth + 4) * 2, height: PanelArrow.height)
-    var edge: VerticalEdge
-
-    func path(in rect: CGRect) -> Path {
-        PanelArrow.outline(overlap: 0).applying(edge == .top
-            ? CGAffineTransform(translationX: rect.midX, y: rect.minY)
-            : CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: rect.midX, ty: rect.maxY))
-    }
-}
-
 extension View {
-    /// The panel's background with its arrow.
+    /// The panel's background, cut to its outline.
     ///
-    /// With Liquid Glass, the arrow is a piece of glass of its own: one glass
-    /// shape that includes it makes macOS keep about 12 MB of graphics memory,
-    /// even after the panel closes. A plain rounded rectangle costs none.
+    /// With Liquid Glass it's one plain sheet behind the whole panel, arrow
+    /// included, and the outline is cut out of it. Glass in the arrow's shape
+    /// makes macOS keep about 12 MB of graphics memory even after the panel
+    /// closes, and a separate piece for the arrow shows a line where they meet.
     @ViewBuilder
-    func panelSurface(_ appearance: Appearance, arrow: PanelArrow?) -> some View {
+    func panelSurface(_ appearance: Appearance, shape: PanelShape) -> some View {
         if #available(macOS 26, *), appearance.effective() == .liquidGlass {
             background {
-                ZStack(alignment: arrow?.edge == .bottom ? .bottomLeading : .topLeading) {
-                    if let arrow {
-                        Color.clear
-                            .frame(width: PanelArrowShape.size.width, height: PanelArrowShape.size.height)
-                            .glassEffect(.regular, in: PanelArrowShape(edge: arrow.edge))
-                            .offset(x: arrow.x - PanelArrowShape.size.width / 2)
-                    }
-                    Color.clear
-                        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: PanelShape.cornerRadius, style: .continuous))
-                        .padding(arrow?.edge == .bottom ? .bottom : .top, arrow == nil ? 0 : PanelArrow.height)
-                }
+                Color.clear.glassEffect(.regular, in: RoundedRectangle(cornerRadius: PanelShape.cornerRadius, style: .continuous))
             }
+            .clipShape(shape)
         } else {
-            surface(appearance, in: PanelShape(arrow: arrow))
+            surface(appearance, in: shape).clipShape(shape)
         }
     }
 }

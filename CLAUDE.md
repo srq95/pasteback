@@ -8,7 +8,9 @@ AppKit, macOS 14+). Plan and decisions: `docs/plan.md`. Users read `README.md`.
 - `PasteBack/`: the app. `ClipboardWatcher` (polls the pasteboard, skips
   concealed/excluded copies), `HistoryStore` (SwiftData, images as PNG files,
   secure wipe on delete), `Panel/` (the ⌃⌘V panel, search, preview),
-  `MenuBarView`, `SettingsView` (custom equal-width tabs), `ShortcutRecorder`,
+  `MenuBarView`, `SettingsView` (tab bar and window
+  fitting), `SettingsTabs`, `SettingsRow` (the shared rows and their rules: use
+  these for every new setting), `ShortcutRecorder`,
   `Forget.swift` (auto-forget on quit / shutdown / age), `MenuBarIcon` (drawn
   in code), `Paster` (sends ⌘V; needs Accessibility), `CaretLocator` (typing cursor
   position through Accessibility; positions only, 0.12 s limit, falls back to

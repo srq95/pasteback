@@ -74,6 +74,14 @@ struct CaretAnswerTests {
         #expect(!CaretLocator.isPlausible(caret, in: field))
     }
 
+    /// Chrome's address bar gives only its frame and a character count.
+    @Test func estimatesTheCursorInAOneLineField() {
+        let bar = CGRect(x: 158, y: 81, width: 1219, height: 24)
+        #expect(CaretLocator.estimatedCaret(in: bar, charactersBefore: 0).minX == 162)
+        #expect((290...330).contains(CaretLocator.estimatedCaret(in: bar, charactersBefore: 21).minX))
+        #expect(CaretLocator.estimatedCaret(in: bar, charactersBefore: 900).minX < bar.maxX)
+    }
+
     @Test func convertsToAppKitCoordinates() {
         #expect(CaretLocator.flipped(CGRect(x: 10, y: 20, width: 1, height: 16), primaryHeight: 1000) == NSRect(x: 10, y: 964, width: 1, height: 16))
     }
