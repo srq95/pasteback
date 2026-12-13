@@ -41,6 +41,7 @@ final class ClipboardWatcher {
     @ObservationIgnored private let maxImagePixels: Int
     @ObservationIgnored private let frontmostAppID: () -> String?
     @ObservationIgnored private let isExcluded: (String?) -> Bool
+    @ObservationIgnored private let skipsPrivateBrowsing: () -> Bool
     @ObservationIgnored private let onCopy: (Copy) -> Void
     @ObservationIgnored private var lastChangeCount: Int
     @ObservationIgnored private var retryingChangeCount: Int?
@@ -59,8 +60,10 @@ final class ClipboardWatcher {
         maxImagePixels: Int = ClipContent.maxImagePixels,
         frontmostAppID: @escaping () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier },
         isExcluded: @escaping (String?) -> Bool = { _ in false },
+        skipsPrivateBrowsing: @escaping () -> Bool = { true },
         onCopy: @escaping (Copy) -> Void
     ) {
+        self.skipsPrivateBrowsing = skipsPrivateBrowsing
         self.isExcluded = isExcluded
         self.pasteboard = pasteboard
         self.maxImagePixels = maxImagePixels
@@ -128,6 +131,11 @@ final class ClipboardWatcher {
         guard types.isDisjoint(with: Self.ignoredTypes) else {
             lastChangeCount = changeCount
             logger.info("Skipped a copy marked as secret or temporary")
+            return
+        }
+        guard !skipsPrivateBrowsing() || !PrivateCopy.isMarked(pasteboard) else {
+            lastChangeCount = changeCount
+            logger.info("Skipped a copy from a private browsing window")
             return
         }
         let result = ClipContent.read(

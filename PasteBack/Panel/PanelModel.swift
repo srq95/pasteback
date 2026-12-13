@@ -170,6 +170,7 @@ enum PanelPlacement {
 
     /// Space between the typing cursor and the panel (or its arrow).
     static let caretGap: CGFloat = 3
+    static let maxArrowOffset: CGFloat = 26
     /// How far the panel's left side sits before the cursor.
     static let caretIndent: CGFloat = 44
 
@@ -189,14 +190,17 @@ enum PanelPlacement {
         let x = min(max(target.minX - indent, visibleFrame.minX), visibleFrame.maxX - width)
         let y = isBelow ? target.minY - caretGap - height : target.maxY + caretGap
 
-        // Not on a rounded corner; near the screen's side, no arrow rather
-        // than one pointing at the wrong place.
-        let tip = target.midX - x
+        // The arrow can't be on a rounded corner. At the screen's side it may be
+        // a little off the cursor, never more.
+        let wantedTip = target.midX - x
         let margin = PanelShape.cornerRadius + PanelArrow.halfWidth
-        let fits = showsArrow && (margin...(width - margin)).contains(tip)
+        let tip = min(max(wantedTip, margin), width - margin)
+        if showsArrow, abs(tip - wantedTip) > maxArrowOffset {
+            return beside(target, showsArrow: false, visibleFrame: visibleFrame)
+        }
         return (
             NSRect(x: x, y: y, width: width, height: height),
-            Layout(height: height, arrow: fits ? PanelArrow(edge: isBelow ? .top : .bottom, x: tip) : nil)
+            Layout(height: height, arrow: showsArrow ? PanelArrow(edge: isBelow ? .top : .bottom, x: tip) : nil)
         )
     }
 

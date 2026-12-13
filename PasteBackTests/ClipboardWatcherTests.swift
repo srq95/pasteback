@@ -22,6 +22,33 @@ final class ClipboardWatcherTests {
         _ = watcher // start watching before the test copies anything
     }
 
+    /// Marks a copy the way Safari and Chrome do in private windows.
+    private func copyPrivately(_ text: String, to pasteboard: NSPasteboard) {
+        pasteboard.clearContents()
+        pasteboard.perform(NSSelectorFromString("_setExpirationDate:"), with: NSDate(timeIntervalSinceNow: 300))
+        pasteboard.setString(text, forType: .string)
+    }
+
+    @Test(.enabled(if: PrivateCopy.isSupported)) func skipsCopiesFromPrivateWindows() {
+        copyPrivately("private", to: pasteboard)
+        watcher.poll()
+        #expect(captured.isEmpty)
+
+        // The next normal copy is saved again.
+        pasteboard.clearContents()
+        pasteboard.setString("normal", forType: .string)
+        watcher.poll()
+        #expect(captured == ["normal"])
+    }
+
+    @Test(.enabled(if: PrivateCopy.isSupported)) func savesPrivateCopiesWhenTheSettingIsOff() {
+        let pasteboard = NSPasteboard.withUniqueName()
+        let watcher = ClipboardWatcher(pasteboard: pasteboard, skipsPrivateBrowsing: { false }) { self.captured.append($0.content.testDescription) }
+        copyPrivately("private", to: pasteboard)
+        watcher.poll()
+        #expect(captured == ["private"])
+    }
+
     @Test func ignoresWhatWasAlreadyOnTheClipboardAtLaunch() {
         let pasteboard = NSPasteboard.withUniqueName()
         pasteboard.clearContents()

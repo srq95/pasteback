@@ -28,6 +28,8 @@ one to paste it into the app you're using.
 - Pause saving from the menu bar, for example while handling passwords
 - Skips passwords that password managers mark as concealed; history stays
   on your Mac and out of backups
+- Skips copies made in private browsing windows (Safari, Chrome and Firefox;
+  Safari and Chrome need macOS 26 or later; can be turned off)
 - Type to search; ⌘Y previews an item in full
 - Exclude apps (password managers are suggested), and forget history
   automatically on shutdown, on quit, or after a day, week or month

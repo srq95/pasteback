@@ -339,6 +339,7 @@ private struct PrivacyTab: View {
     let excluded: ExcludedApps
     let forgetting: ForgetScheduler
 
+    @AppStorage(PrivateCopy.storageKey) private var skipPrivateBrowsing = true
     @State private var canPaste = AXIsProcessTrusted()
     @State private var confirmClear = false
 
@@ -354,6 +355,18 @@ private struct PrivacyTab: View {
                     }
                 } label: {
                     SettingLabel("Paste for you", detail: "Accessibility access lets PasteBack press ⌘V in the app you're using.", symbol: "hand.raised", color: .orange)
+                }
+            }
+
+            if PrivateCopy.isSupported {
+                Section("Private browsing") {
+                    Toggle(isOn: $skipPrivateBrowsing) {
+                        SettingLabel(
+                            "Skip private windows",
+                            detail: "Copies made in Incognito and private browsing windows aren't saved.",
+                            symbol: "eyeglasses", color: .indigo
+                        )
+                    }
                 }
             }
 

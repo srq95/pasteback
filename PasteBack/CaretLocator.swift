@@ -1,8 +1,10 @@
 import AppKit
 import ApplicationServices
+import OSLog
 
 /// Finds where you're typing, through Accessibility (the permission pasting
 /// already needs). Reads positions only, never the text.
+@MainActor
 enum CaretLocator {
     struct Found: Equatable {
         enum Kind { case caret, field }
@@ -14,6 +16,13 @@ enum CaretLocator {
     /// All questions to the other app together may take this long; a slow app
     /// must not make the shortcut feel slow.
     static let timeLimit: TimeInterval = 0.12
+    /// The first time an app is asked. Chrome, for one, says it has no text
+    /// field until something has shown interest in its accessibility, then
+    /// answers properly a moment later.
+    static let firstTimeLimit: TimeInterval = 0.35
+    private static var asked: Set<pid_t> = []
+    private static let logger = Logger(subsystem: "io.github.srq95.pasteback", category: "caret")
+
     /// Only a field up to this tall is a useful place by itself. In a whole
     /// page or editor, its edge can be far from where you're typing.
     static let maxFieldHeight: CGFloat = 120
@@ -21,8 +30,24 @@ enum CaretLocator {
     /// The typing cursor; else the text field it's in, if small; else nil.
     static func locate(in pid: pid_t?) -> Found? {
         guard let pid, pid != getpid(), AXIsProcessTrusted() else { return nil }
-        let reader = Reader(deadline: Date.now.addingTimeInterval(timeLimit))
+        let isFirstTime = asked.insert(pid).inserted
+        let start = Date.now
+        let reader = Reader(deadline: start.addingTimeInterval(isFirstTime ? firstTimeLimit : timeLimit))
         let app = AXUIElementCreateApplication(pid)
+
+        var found = attempt(app, reader)
+        if isFirstTime {
+            reader.wake(app)
+            while found?.kind != .caret, reader.hasTime {
+                usleep(15_000)
+                found = attempt(app, reader) ?? found
+            }
+        }
+        logger.info("Typing cursor: \(found.map { "\($0.kind)" } ?? "not found", privacy: .public), \(Int(Date.now.timeIntervalSince(start) * 1000)) ms")
+        return found
+    }
+
+    private static func attempt(_ app: AXUIElement, _ reader: Reader) -> Found? {
         guard let element = reader.element(app, kAXFocusedUIElementAttribute) else { return nil }
         guard let primary = NSScreen.screens.first else { return nil }
 
@@ -38,7 +63,7 @@ enum CaretLocator {
 
     /// Some apps answer with an empty rectangle, the corner of the screen, or
     /// the whole page. Those must not be trusted.
-    static func isPlausible(_ caret: CGRect, in field: CGRect?) -> Bool {
+    nonisolated static func isPlausible(_ caret: CGRect, in field: CGRect?) -> Bool {
         guard caret.origin.x.isFinite, caret.origin.y.isFinite, (4...200).contains(caret.height) else { return false }
         guard let field, field.width > 1, field.height > 1 else { return caret.origin != .zero }
         return field.insetBy(dx: -8, dy: -8).intersects(caret.insetBy(dx: -0.5, dy: 0))
@@ -46,13 +71,18 @@ enum CaretLocator {
 
     /// Accessibility measures from the top left of the main screen; AppKit
     /// from its bottom left.
-    static func flipped(_ rect: CGRect, primaryHeight: CGFloat) -> NSRect {
+    nonisolated static func flipped(_ rect: CGRect, primaryHeight: CGFloat) -> NSRect {
         NSRect(x: rect.minX, y: primaryHeight - rect.maxY, width: rect.width, height: rect.height)
     }
 
     /// Asks one app, giving up at the deadline.
     private struct Reader {
         let deadline: Date
+
+        var hasTime: Bool { deadline.timeIntervalSinceNow > 0.02 }
+
+        /// Asking for its role is what makes Chrome start answering.
+        func wake(_ app: AXUIElement) { _ = value(app, kAXRoleAttribute) }
 
         private func value(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
             guard prepare(element) else { return nil }

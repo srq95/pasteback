@@ -21,7 +21,8 @@ enum Preference {
 
     static func registerDefaults(in defaults: UserDefaults = .standard) {
         defaults.register(defaults: [pasteDirectly: true, saveMemoryWhenIdle: true, showInMenuBar: true,
-                                     PanelPosition.storageKey: PanelPosition.default.rawValue])
+                                     PanelPosition.storageKey: PanelPosition.default.rawValue,
+                                     PrivateCopy.storageKey: true])
     }
 }
 

@@ -36,10 +36,17 @@ struct CaretPlacementTests {
                     #expect(screen.contains(frame))
                     #expect(!frame.intersects(caret))
                     #expect(frame.height >= 320)
-                    if let arrow = layout.arrow { #expect(abs(frame.minX + arrow.x - caret.midX) < 1) }
+                    if let arrow = layout.arrow { #expect(abs(frame.minX + arrow.x - caret.midX) <= PanelPlacement.maxArrowOffset) }
                 }
             }
         }
+    }
+
+    /// A prompt at the left edge of a full-width terminal window.
+    @Test func keepsTheArrowNearTheScreensSide() throws {
+        let (frame, layout) = PanelPlacement.beside(caret(24, 99), showsArrow: true, visibleFrame: screen)
+        #expect(frame.minX == 0)
+        #expect(abs(try #require(layout.arrow).x - 24) < 12)
     }
 
     @Test func hasNoArrowWhenItWouldPointAtTheWrongPlace() {
