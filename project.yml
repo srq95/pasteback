@@ -34,7 +34,7 @@ targets:
     info:
       path: PasteBack/Info.plist
       properties:
-        CFBundleDisplayName: PasteBack
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
@@ -51,6 +51,15 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_ENTITLEMENTS: PasteBack/PasteBack.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        APP_DISPLAY_NAME: PasteBack
+      configs:
+        # Test builds are a separate app to macOS. With the same ID, the login
+        # item once started the test build instead of the installed app, and it
+        # couldn't paste (no Accessibility permission). They also keep their
+        # own history and settings.
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.srq95.pasteback.dev
+          APP_DISPLAY_NAME: PasteBack Dev
 
   PasteBackTests:
     type: bundle.unit-test
