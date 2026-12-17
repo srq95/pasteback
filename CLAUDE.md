@@ -37,6 +37,10 @@ xcodebuild -project PasteBack.xcodeproj -scheme PasteBack -destination 'platform
                                        # builds don't show up in Launchpad
 ```
 
+Test (Debug) builds are a separate app, "PasteBack Dev"
+(`io.github.srq95.pasteback.dev`), with their own history and settings, so
+macOS never starts one in place of the installed app.
+
 Keep parallel testing off: tests that open panels take keyboard focus from
 each other, and the history panel closes when it loses focus.
 
