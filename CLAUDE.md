@@ -25,7 +25,8 @@ AppKit, macOS 14+). Plan and decisions: `docs/plan.md`. Users read `README.md`.
 - `docs/`: GitHub Pages site (`index.html`, `site.css`, `site.js`),
   `screenshots/`, `plan.md`. Live at https://srq95.github.io/pasteback/.
 - `scripts/`: `make-dmg.sh` (release DMG), `make-icon.swift` (app icon),
-  `screenshots.sh`.
+  `screenshots.sh`, `stats.sh` (download and update-check counts, with the change since the
+  last run; snapshots in `stats/`, not in git).
 
 ## Build, test, run
 
@@ -36,6 +37,10 @@ xcodebuild -project PasteBack.xcodeproj -scheme PasteBack -destination 'platform
   -derivedDataPath build.noindex test  # build.noindex: Spotlight skips it, so test
                                        # builds don't show up in Launchpad
 ```
+
+Test (Debug) builds are a separate app, "PasteBack Dev"
+(`io.github.srq95.pasteback.dev`), with their own history and settings, so
+macOS never starts one in place of the installed app.
 
 Keep parallel testing off: tests that open panels take keyboard focus from
 each other, and the history panel closes when it loses focus.
