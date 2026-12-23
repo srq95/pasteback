@@ -26,3 +26,6 @@ Config/Local.xcconfig
 
 # Built installers
 dist/
+
+# Download count snapshots (scripts/stats.sh)
+stats/

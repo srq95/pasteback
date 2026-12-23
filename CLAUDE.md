@@ -25,7 +25,8 @@ AppKit, macOS 14+). Plan and decisions: `docs/plan.md`. Users read `README.md`.
 - `docs/`: GitHub Pages site (`index.html`, `site.css`, `site.js`),
   `screenshots/`, `plan.md`. Live at https://srq95.github.io/pasteback/.
 - `scripts/`: `make-dmg.sh` (release DMG), `make-icon.swift` (app icon),
-  `screenshots.sh`.
+  `screenshots.sh`, `stats.sh` (download and update-check counts, with the change since the
+  last run; snapshots in `stats/`, not in git).
 
 ## Build, test, run
 
